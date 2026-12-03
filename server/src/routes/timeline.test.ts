@@ -333,3 +333,45 @@ describe("POST /v1/timeline rate limiting", () => {
     expect(third.json()).toEqual({ error: expect.any(String) });
   });
 });
+
+describe("POST /v1/timeline analytics events", () => {
+  beforeEach(async () => {
+    await resetDb(getTestDb());
+  });
+
+  it("mirrors custom capture events into analytics when enabled", async () => {
+    const db = getTestDb();
+    const { project, key } = await createTestProject(db);
+    const app = await buildApp(db, { rateLimitMax: 1000, rateLimitWindow: "1 minute" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/timeline",
+      headers: { "x-tripcord-key": key },
+      payload: {
+        ...validPayload,
+        events: [{ id: "event-1", timestamp: 1, type: "custom", name: "checkout.step" }],
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    const { events } = await import("../db/schema");
+    const rows = await db.select().from(events).where(eq(events.projectId, project.id));
+    expect(rows.map((row) => row.clientId)).toEqual(["event-1"]);
+  });
+
+  it("keeps the old response shape and accepts no visitorKey", async () => {
+    const db = getTestDb();
+    const { project, key } = await createTestProject(db);
+    const app = await buildApp(db, { rateLimitMax: 1000, rateLimitWindow: "1 minute" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/timeline",
+      headers: { "x-tripcord-key": key },
+      payload: validPayload,
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({ id: expect.any(String), sessionId: "session-1", eventCount: 1 });
+    const [visit] = await db.select().from(visits).where(eq(visits.projectId, project.id));
+    expect(visit.captureCount).toBe(1);
+    expect(visit.timeline).toHaveLength(1);
+  });
+});

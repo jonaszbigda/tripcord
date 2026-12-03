@@ -1,8 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { TimelineEvent, TimelineMeta, TimelineReason } from "@tripcord/js";
 import type { Database } from "./client";
-import { captures, events, pageviews, visits } from "./schema";
+import { captures, events as analyticsEvents, pageviews, visits, type Project } from "./schema";
 import { mergeEvents } from "./event-hash";
+import { parseUserAgent } from "../analytics/user-agent";
+import { sanitizePageUrl } from "../analytics/url";
 
 /** The most events one session's timeline keeps; past it the oldest are dropped. */
 export const MAX_SESSION_EVENTS = 500;
@@ -61,6 +63,8 @@ export interface BakeCaptureInput {
   meta: TimelineMeta;
   tags: string[];
   occurredAt: Date;
+  visitorKey?: string | null;
+  country?: string | null;
 }
 
 export interface BakedCapture {
@@ -74,11 +78,35 @@ export interface BakedCapture {
  * caps, and writes the result. One transaction, so a concurrent capture can't
  * lose a staged event.
  */
-export async function bakeCapture(db: Database, projectId: string, input: BakeCaptureInput): Promise<BakedCapture> {
+export async function bakeCapture(db: Database, project: Project, input: BakeCaptureInput): Promise<BakedCapture> {
+  const projectId = project.id;
+  const device = parseUserAgent(input.meta.userAgent);
+  const entry = sanitizePageUrl(input.meta.url, []);
+  const eventTimes = input.events
+    .map((event) => event.timestamp)
+    .filter((timestamp) => Number.isFinite(timestamp));
+  const startedAt = new Date(
+    Math.min(input.occurredAt.getTime(), ...eventTimes.map((timestamp) => Math.min(Date.now(), timestamp)))
+  );
   return db.transaction(async (tx) => {
     await tx
       .insert(visits)
-      .values({ projectId, sessionId: input.sessionId })
+      .values({
+        projectId,
+        sessionId: input.sessionId,
+        visitorKey: input.visitorKey ?? null,
+        startedAt,
+        lastSeenAt: sql`now()`,
+        entryPath: entry?.path ?? null,
+        entryUrl: entry?.url ?? input.meta.url,
+        deviceType: device.deviceType,
+        browser: device.browser,
+        os: device.os,
+        country: input.country ?? null,
+        userAgent: input.meta.userAgent,
+        isBot: device.isBot,
+        tags: input.tags,
+      })
       .onConflictDoNothing();
 
     // Lock and read the current events first: Postgres `UPDATE ... RETURNING`
@@ -86,18 +114,48 @@ export async function bakeCapture(db: Database, projectId: string, input: BakeCa
     // the empty buffer, not what was staged. The row lock holds a concurrent
     // stage until the update below, so its event lands for the next bake.
     const [row] = await tx
-      .select({ pendingEvents: visits.pendingEvents, timeline: visits.timeline })
+      .select({ pendingEvents: visits.pendingEvents, timeline: visits.timeline, tags: visits.tags })
       .from(visits)
       .where(and(eq(visits.projectId, projectId), eq(visits.sessionId, input.sessionId)))
       .for("update");
     // The row can vanish between the INSERT and the lock (concurrent project
     // deletion, or the staging sweep). Treat it as an empty session.
-    const current = row ?? { pendingEvents: [] as TimelineEvent[], timeline: [] as TimelineEvent[] };
+    const current = row ?? { pendingEvents: [] as TimelineEvent[], timeline: [] as TimelineEvent[], tags: [] as string[] };
+    const [visitRow] = await tx
+      .select({ id: visits.id })
+      .from(visits)
+      .where(and(eq(visits.projectId, projectId), eq(visits.sessionId, input.sessionId)));
+    const visitId = visitRow?.id;
 
     const merged = mergeEvents(
       [current.timeline as TimelineEvent[], current.pendingEvents as TimelineEvent[], input.events],
       MAX_SESSION_EVENTS
     );
+    const analyticsRows = project.analyticsEnabled
+      ? input.events
+          .filter((event) => event.type === "custom" && event.id !== undefined)
+          .map((event) => ({
+            projectId,
+            visitId: visitId as string,
+            sessionId: input.sessionId,
+            clientId: event.id as string,
+            name: event.name.slice(0, 200),
+            data: event.data ?? {},
+            occurredAt: new Date(Math.min(Date.now(), event.timestamp)),
+            type: "custom",
+            source: event.source ?? "browser",
+            tags: input.tags,
+          }))
+      : [];
+    const insertedAnalytics =
+      analyticsRows.length === 0
+        ? []
+        : await tx
+            .insert(analyticsEvents)
+            .values(analyticsRows)
+            .onConflictDoNothing({ target: [analyticsEvents.projectId, analyticsEvents.clientId] })
+            .returning({ id: analyticsEvents.id });
+
     await tx
       .update(visits)
       .set({
@@ -106,7 +164,18 @@ export async function bakeCapture(db: Database, projectId: string, input: BakeCa
         lastSeenAt: sql`now()`,
         updatedAt: sql`now()`,
         captureCount: sql`${visits.captureCount} + 1`,
-        startedAt: sql`least(${visits.startedAt}, ${input.occurredAt})`,
+        customEventCount: sql`${visits.customEventCount} + ${insertedAnalytics.length}`,
+        startedAt: sql`least(${visits.startedAt}, ${startedAt})`,
+        entryPath: sql`coalesce(${visits.entryPath}, ${entry?.path ?? null})`,
+        entryUrl: sql`coalesce(${visits.entryUrl}, ${input.meta.url})`,
+        visitorKey: sql`coalesce(${visits.visitorKey}, ${input.visitorKey ?? null})`,
+        deviceType: sql`coalesce(${visits.deviceType}, ${device.deviceType})`,
+        browser: sql`coalesce(${visits.browser}, ${device.browser})`,
+        os: sql`coalesce(${visits.os}, ${device.os})`,
+        country: sql`coalesce(${visits.country}, ${input.country ?? null})`,
+        userAgent: sql`coalesce(${visits.userAgent}, ${input.meta.userAgent})`,
+        isBot: sql`${visits.isBot} OR ${device.isBot}`,
+        tags: [...new Set([...current.tags, ...input.tags])],
       })
       .where(and(eq(visits.projectId, projectId), eq(visits.sessionId, input.sessionId)));
 
@@ -140,7 +209,7 @@ export async function pruneStagedVisits(db: Database, stagingTtlMs: number): Pro
     DELETE FROM ${visits} v
     WHERE v.updated_at < ${cutoff}
       AND NOT EXISTS (SELECT 1 FROM ${pageviews} p WHERE p.visit_id = v.id)
-      AND NOT EXISTS (SELECT 1 FROM ${events} e WHERE e.visit_id = v.id)
+      AND NOT EXISTS (SELECT 1 FROM ${analyticsEvents} e WHERE e.visit_id = v.id)
       AND NOT EXISTS (
         SELECT 1 FROM ${captures} c
         WHERE c.project_id = v.project_id AND c.session_id = v.session_id

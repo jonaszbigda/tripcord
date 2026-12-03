@@ -62,7 +62,7 @@ describe("runCleanup", () => {
   it("prunes staged-only visits and leaves captured and recent ones alone", async () => {
     const db = getTestDb();
     const { project } = await createTestProject(db);
-    await bakeCapture(db, project.id, { sessionId: "captured", reason: { type: "manual" }, events: [], meta: meta(), tags: [], occurredAt: new Date() });
+    await bakeCapture(db, project, { sessionId: "captured", reason: { type: "manual" }, events: [], meta: meta(), tags: [], occurredAt: new Date() });
     await insertTestVisit(db, project.id, { sessionId: "staged-only" });
     await insertTestVisit(db, project.id, { sessionId: "recent" });
     await db

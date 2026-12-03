@@ -61,6 +61,7 @@ const timelinePayloadSchema = {
   required: ["sessionId", "reason", "events", "meta"],
   properties: {
     sessionId: SESSION_ID,
+    visitorKey: { type: "string", minLength: 8, maxLength: 100, pattern: "^[A-Za-z0-9_-]+$" },
     reason: timelineReasonSchema,
     events: { type: "array", items: timelineEventSchema },
     meta: timelineMetaSchema,
@@ -232,12 +233,14 @@ export function registerIngestRoutes(app: FastifyInstance, db: Database, options
     async (request, reply) => {
       const project = request.project as Project;
       const meta = request.body.meta as TimelineMeta;
-      const capture = await bakeCapture(db, project.id, {
+      const capture = await bakeCapture(db, project, {
         sessionId: request.body.sessionId,
         reason: request.body.reason,
         events: withSource(request.body.events, "browser"),
         meta,
         tags: request.body.tags ?? [],
+        visitorKey: request.body.visitorKey,
+        country: countryFromHeaders(request.headers, options.geoCountryHeader ?? "cf-ipcountry"),
         // Clamp a clock-skewed future timestamp, but keep a backdated one: a
         // capture can describe a moment from days ago.
         occurredAt: new Date(Math.min(Date.now(), meta.capturedAt)),

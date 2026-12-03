@@ -24,6 +24,8 @@ export interface TimelineMeta {
 
 export interface TimelinePayload {
   sessionId: string;
+  /** Client-chosen persistent visitor id; omitted in cookieless mode. */
+  visitorKey?: string;
   reason: TimelineReason;
   events: TimelineEvent[];
   meta: TimelineMeta;
