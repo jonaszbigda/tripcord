@@ -54,6 +54,7 @@ export function TimelineList({
                   {s.sessionId}
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-muted">
+                  {s.pageviewCount ? `${s.pageviewCount} pv · ` : ""}
                   {s.eventCount} {s.eventCount === 1 ? "event" : "events"} · {s.captureCount}{" "}
                   {s.captureCount === 1 ? "capture" : "captures"}
                 </span>

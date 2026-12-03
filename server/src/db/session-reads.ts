@@ -28,6 +28,9 @@ export interface SessionListRow {
   tags: string[];
   eventCount: number;
   captureCount: number;
+  pageviewCount: number;
+  channel: string | null;
+  deviceType: string | null;
 }
 
 export interface SessionPage {
@@ -184,6 +187,9 @@ export async function listSessions(
     url: string | null;
     eventCount: number;
     captureCount: number;
+    pageviewCount: number;
+    channel: string | null;
+    deviceType: string | null;
   }>(sql`
     SELECT
       ${captures.sessionId} AS "sessionId",
@@ -193,7 +199,10 @@ export async function listSessions(
       ${sql`coalesce(array_agg(DISTINCT t.tag) FILTER (WHERE t.tag IS NOT NULL), '{}'::text[])`} AS "tags",
       ${sql`(array_agg(${captures.meta}->>'url' ORDER BY ${captures.receivedAt} DESC))[1]`} AS "url",
       ${sql`coalesce(jsonb_array_length(${visits.timeline}), 0)::int`} AS "eventCount",
-      ${sql`count(DISTINCT ${captures.id})::int`} AS "captureCount"
+      ${sql`count(DISTINCT ${captures.id})::int`} AS "captureCount",
+      ${sql`coalesce(max(${visits.pageviewCount}), 0)::int`} AS "pageviewCount",
+      ${sql`max(${visits.channel})`} AS "channel",
+      ${sql`max(${visits.deviceType})`} AS "deviceType"
     FROM ${captures}
     LEFT JOIN ${visits}
       ON ${visits.projectId} = ${captures.projectId}
@@ -217,6 +226,9 @@ export async function listSessions(
     tags: dedupe(row.tags),
     eventCount: row.eventCount,
     captureCount: row.captureCount,
+    pageviewCount: row.pageviewCount,
+    channel: row.channel,
+    deviceType: row.deviceType,
   }));
   const last = sessions[sessions.length - 1];
   return {

@@ -99,6 +99,9 @@ export interface SessionRow {
   tags: string[];
   eventCount: number;
   captureCount: number;
+  pageviewCount?: number;
+  channel?: string | null;
+  deviceType?: string | null;
 }
 
 export interface SessionPage {
