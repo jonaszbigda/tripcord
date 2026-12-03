@@ -64,6 +64,13 @@
       "when": 1791557339232,
       "tag": "0008_sessions_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796301620998,
+      "tag": "0009_analytics",
+      "breakpoints": true
     }
   ]
 }
