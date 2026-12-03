@@ -134,6 +134,28 @@ describe("deleteUser", () => {
     expect(await listPendingInvites(db, org.id)).toEqual([{ ...invite, createdByName: null }]);
   });
 
+  it("keeps service tokens in shared orgs and clears their creator", async () => {
+    const db = getTestDb();
+    const ana = await createTestUser(db);
+    const bob = await createTestUser(db);
+    const org = await createOrgWithOwner(db, bob.id, "Shared");
+    await addMember(db, org.id, ana.id, "member");
+    await db.insert(serviceTokens).values({
+      orgId: org.id,
+      name: "ezweb",
+      tokenHash: "hash-shared",
+      prefix: "tps_shared",
+      scopes: ["analytics:read"],
+      createdBy: ana.id,
+    });
+
+    expect((await deleteUser(db, ana.id)).ok).toBe(true);
+
+    const [token] = await db.select().from(serviceTokens);
+    expect(token).toBeDefined();
+    expect(token.createdBy).toBeNull();
+  });
+
   it("removes the user's email verification links", async () => {
     const db = getTestDb();
     const user = await createTestUser(db, { emailVerified: false });
