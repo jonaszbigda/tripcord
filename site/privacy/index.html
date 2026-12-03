@@ -53,8 +53,17 @@
           browser's user agent.
         </li>
         <li>
-          <strong>No IP addresses:</strong> none are stored, with timelines or in the server's logs. The server uses
-          them briefly, in memory, to rate-limit requests.
+          <strong>Analytics, only if you opt in:</strong> page paths, referrer origin and path, UTM/ref attribution,
+          user-agent-derived browser, OS and device type, custom events, and a two-letter country from a trusted proxy
+          header. Analytics is off in the client by default.
+        </li>
+        <li>
+          <strong>No IP addresses:</strong> none are stored, with timelines, analytics or in the server's logs. The
+          server uses them briefly, in memory, for rate limiting and a non-reversible daily visitor hash.
+        </li>
+        <li>
+          <strong>No cookies by default:</strong> cookieless analytics derives a daily visitor key with HMAC. A project
+          can opt into a local visitor id after the site has consent.
         </li>
       </ul>
 
@@ -73,14 +82,16 @@
 
       <h2 id="retention">How long</h2>
       <p>
-        Timelines are kept for 30 days. Accounts are kept until you delete them. Backups are kept for 14 days. When you
+        Timelines and analytics are kept for 90 days by default (a project can override the window from 1 to 730
+        days). Accounts are kept until you delete them. Backups are kept for 14 days. When you
         delete something, it's gone from the database immediately, and from backups within 14 days.
       </p>
 
       <h2 id="never">What we never do</h2>
       <p>
-        We don't sell data, use it for advertising, or track visitors. This site has no analytics, no cookies and no
-        third-party scripts.
+        We don't sell data, use it for advertising, or track visitors across sites. This marketing site has no
+        analytics, no cookies and no third-party scripts. Analytics in the product is opt-in, cookieless by default,
+        and can be erased per session or visitor.
       </p>
 
       <h2 id="contact">Contact</h2>
