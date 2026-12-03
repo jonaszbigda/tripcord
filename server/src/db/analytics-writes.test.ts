@@ -71,7 +71,7 @@ describe("recordCollect", () => {
     expect(await db.select().from(events)).toHaveLength(1);
     const [pageview] = await db.select().from(pageviews);
     expect(pageview.url).toBe("https://shop.example.com/pricing?utm_source=newsletter&utm_medium=email");
-    expect(pageview.referrer).toBe("https://www.google.com/search?q=shoes");
+    expect(pageview.referrer).toBe("https://www.google.com/search");
   });
 
   it("does not double-count a retried collect with the same ids", async () => {

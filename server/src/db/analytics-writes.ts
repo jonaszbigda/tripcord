@@ -3,7 +3,7 @@ import type { Database } from "./client";
 import { events as analyticsEvents, pageviews, visits, type Project } from "./schema";
 import { parseTraffic, type Traffic } from "../analytics/referrer";
 import { parseUserAgent } from "../analytics/user-agent";
-import { sanitizePageUrl } from "../analytics/url";
+import { referrerHost, sanitizePageUrl, sanitizeReferrer } from "../analytics/url";
 import { dailyVisitorKey } from "../analytics/visitor-key";
 
 export interface CollectPageview {
@@ -58,6 +58,7 @@ interface PreparedPageview {
   url: string;
   title: string | null;
   referrer: string | null;
+  referrerHost: string | null;
   occurredAt: Date;
   durationMs: number | null;
   meta: Record<string, unknown>;
@@ -119,9 +120,10 @@ export async function recordCollect(db: Database, input: CollectInput): Promise<
     return {
       clientId: pageview.id,
       path: sanitized?.path ?? "/",
-      url: sanitized?.url ?? pageview.url.slice(0, 2048),
+      url: sanitized?.url ?? "",
       title: pageview.title?.slice(0, 300) ?? null,
-      referrer: pageview.referrer ?? null,
+      referrer: sanitizeReferrer(pageview.referrer),
+      referrerHost: referrerHost(pageview.referrer),
       occurredAt: clampTime(pageview.occurredAt, project.retentionDays),
       durationMs: pageview.durationMs === undefined ? null : Math.max(0, Math.round(pageview.durationMs)),
       meta: pageview.meta ?? {},
@@ -212,7 +214,7 @@ export async function recordCollect(db: Database, input: CollectInput): Promise<
             url: pageview.url,
             title: pageview.title,
             referrer: pageview.referrer,
-            referrerHost: traffic?.referrerHost ?? null,
+            referrerHost: pageview.referrerHost,
             channel: traffic?.channel ?? null,
             source: traffic?.source ?? null,
             medium: traffic?.medium ?? null,
