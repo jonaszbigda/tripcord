@@ -1,7 +1,7 @@
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { TimelineEvent, TimelineMeta, TimelineReason } from "@tripcord/js";
 import type { Database } from "./client";
-import { captures, visits } from "./schema";
+import { captures, events, pageviews, visits } from "./schema";
 import { mergeEvents } from "./event-hash";
 
 /** The most events one session's timeline keeps; past it the oldest are dropped. */
@@ -127,9 +127,30 @@ export async function bakeCapture(db: Database, projectId: string, input: BakeCa
   });
 }
 
-/** Deletes visits whose last write is older than the staging window. */
+/**
+ * Drops visits that only ever staged events and went quiet past the staging
+ * window, then clears the staging buffer of older visits that still have facts.
+ * Captures survive either way: they reference a session id, not the row.
+ */
 export async function pruneStagedVisits(db: Database, stagingTtlMs: number): Promise<number> {
-  const cutoff = new Date(Date.now() - stagingTtlMs);
-  const deleted = await db.delete(visits).where(lt(visits.updatedAt, cutoff)).returning({ id: visits.id });
-  return deleted.length;
+  // Compare against the database clock: the columns are `timestamp` and the
+  // session's time zone decides what now() writes, so a JS Date could be off.
+  const cutoff = sql`(now() - make_interval(secs => ${stagingTtlMs / 1000}))::timestamp`;
+  const deleted = await db.execute<{ id: string }>(sql`
+    DELETE FROM ${visits} v
+    WHERE v.updated_at < ${cutoff}
+      AND NOT EXISTS (SELECT 1 FROM ${pageviews} p WHERE p.visit_id = v.id)
+      AND NOT EXISTS (SELECT 1 FROM ${events} e WHERE e.visit_id = v.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM ${captures} c
+        WHERE c.project_id = v.project_id AND c.session_id = v.session_id
+      )
+    RETURNING v.id
+  `);
+  await db.execute(sql`
+    UPDATE ${visits}
+    SET pending_events = '[]'::jsonb
+    WHERE updated_at < ${cutoff} AND pending_events <> '[]'::jsonb
+  `);
+  return deleted.rowCount ?? 0;
 }

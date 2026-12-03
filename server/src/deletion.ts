@@ -4,11 +4,14 @@ import {
   apiKeys,
   captures,
   emailVerifications,
+  events,
   invites,
   memberships,
   orgs,
+  pageviews,
   passwordResets,
   projects,
+  serviceTokens,
   sessions,
   visits,
   users,
@@ -25,6 +28,8 @@ export interface OrgRef {
 
 export async function deleteProject(ex: Executor, projectId: string): Promise<void> {
   await ex.transaction(async (tx) => {
+    await tx.delete(pageviews).where(eq(pageviews.projectId, projectId));
+    await tx.delete(events).where(eq(events.projectId, projectId));
     await tx.delete(captures).where(eq(captures.projectId, projectId));
     await tx.delete(visits).where(eq(visits.projectId, projectId));
     await tx.delete(apiKeys).where(eq(apiKeys.projectId, projectId));
@@ -41,6 +46,7 @@ export async function deleteOrg(ex: Executor, orgId: string): Promise<void> {
     for (const project of orgProjects) {
       await deleteProject(tx, project.id);
     }
+    await tx.delete(serviceTokens).where(eq(serviceTokens.orgId, orgId));
     await tx.delete(invites).where(eq(invites.orgId, orgId));
     await tx.delete(memberships).where(eq(memberships.orgId, orgId));
     await tx.delete(orgs).where(eq(orgs.id, orgId));
@@ -50,13 +56,24 @@ export async function deleteOrg(ex: Executor, orgId: string): Promise<void> {
 export async function orgDeletionSummary(
   ex: Executor,
   orgId: string
-): Promise<{ memberCount: number; projectCount: number; timelineCount: number }> {
+): Promise<{ memberCount: number; projectCount: number; timelineCount: number; pageviewCount: number; visitCount: number }> {
   const [members] = await ex.select({ n: count() }).from(memberships).where(eq(memberships.orgId, orgId));
   const orgProjects = await ex.select({ id: projects.id }).from(projects).where(eq(projects.orgId, orgId));
   const ids = orgProjects.map((p) => p.id);
-  const [rows] =
-    ids.length === 0 ? [{ n: 0 }] : await ex.select({ n: count() }).from(captures).where(inArray(captures.projectId, ids));
-  return { memberCount: members.n, projectCount: ids.length, timelineCount: rows.n };
+  const zero = { n: 0 };
+  const [captureRows] =
+    ids.length === 0 ? [zero] : await ex.select({ n: count() }).from(captures).where(inArray(captures.projectId, ids));
+  const [pageviewRows] =
+    ids.length === 0 ? [zero] : await ex.select({ n: count() }).from(pageviews).where(inArray(pageviews.projectId, ids));
+  const [visitRows] =
+    ids.length === 0 ? [zero] : await ex.select({ n: count() }).from(visits).where(inArray(visits.projectId, ids));
+  return {
+    memberCount: members.n,
+    projectCount: ids.length,
+    timelineCount: captureRows.n,
+    pageviewCount: pageviewRows.n,
+    visitCount: visitRows.n,
+  };
 }
 
 export interface UserDeletionPlan {
@@ -111,6 +128,8 @@ export async function deleteUser(db: Database, userId: string): Promise<DeleteUs
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(passwordResets).where(eq(passwordResets.userId, userId));
     await tx.delete(emailVerifications).where(eq(emailVerifications.userId, userId));
+    // Service tokens in orgs that live on keep working, without a creator.
+    await tx.update(serviceTokens).set({ createdBy: null }).where(eq(serviceTokens.createdBy, userId));
     // Invites in orgs that live on keep their history, without a name.
     await tx.update(invites).set({ createdBy: null }).where(eq(invites.createdBy, userId));
     await tx.update(invites).set({ acceptedBy: null }).where(eq(invites.acceptedBy, userId));
