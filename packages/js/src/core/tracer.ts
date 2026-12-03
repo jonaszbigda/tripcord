@@ -17,7 +17,7 @@ export interface TracerConfig {
 }
 
 export interface Tracer {
-  track(name: string, data?: Record<string, unknown>): void;
+  track(name: string, data?: Record<string, unknown>): TimelineEvent;
   capture(name?: string, data?: Record<string, unknown>, options?: CaptureOptions): void;
   /** `name` is the error's constructor name, e.g. "TypeError", when known. */
   captureError(message: string, name?: string): void;
@@ -36,7 +36,7 @@ export function createTracer(config: TracerConfig): Tracer {
   // In memory only: the app sets them again after a reload.
   let scopeTags: string[] = [];
 
-  function pushEvent(event: TimelineEvent): void {
+  function pushEvent(event: TimelineEvent): TimelineEvent {
     // Every pushed event gets a stable id (so a re-sent buffer dedupes) and the
     // tracer's source. A caller-supplied id wins; source comes from the config.
     const stamped: TimelineEvent = {
@@ -46,6 +46,7 @@ export function createTracer(config: TracerConfig): Tracer {
     };
     buffer.push(stamped);
     config.onBufferChange?.(buffer.getAll());
+    return stamped;
   }
 
   function flush(reason: TimelinePayload["reason"], captureTags?: unknown): void {
@@ -60,7 +61,7 @@ export function createTracer(config: TracerConfig): Tracer {
   return {
     track(name, data) {
       warnOnRiskyKeys(data);
-      pushEvent({ timestamp: Date.now(), type: "custom", name, data });
+      return pushEvent({ timestamp: Date.now(), type: "custom", name, data });
     },
     capture(name, data, options) {
       warnOnRiskyKeys(data);
