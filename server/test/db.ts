@@ -11,7 +11,7 @@ import {
   passwordResets,
   projects,
   sessions,
-  timelineSessions,
+  visits,
   users,
   type Org,
   type User,
@@ -34,7 +34,7 @@ export function getTestDb(): Database {
 // Deletes in foreign-key order: children before the rows they reference.
 export async function resetDb(db: Database): Promise<void> {
   await db.delete(captures);
-  await db.delete(timelineSessions);
+  await db.delete(visits);
   await db.delete(apiKeys);
   await db.delete(projects);
   await db.delete(invites);
@@ -117,11 +117,11 @@ export async function insertTestCapture(db: Database, projectId: string, options
   const reason = options.reason ?? { type: "error", name: "TypeError", message: "boom" };
   const events = options.events ?? [{ timestamp: 1, type: "custom", name: "step" }];
   await db
-    .insert(timelineSessions)
-    .values({ projectId, sessionId, events })
+    .insert(visits)
+    .values({ projectId, sessionId, timeline: events })
     .onConflictDoUpdate({
-      target: [timelineSessions.projectId, timelineSessions.sessionId],
-      set: { events },
+      target: [visits.projectId, visits.sessionId],
+      set: { timeline: events },
     });
   const timestamp = options.receivedAt === undefined ? sql`now()` : sql`${options.receivedAt}::timestamp`;
   const [row] = await db

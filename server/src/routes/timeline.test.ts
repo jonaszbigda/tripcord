@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import type { TimelineEvent } from "@tripcord/js";
 import { createTestProject, getTestDb, resetDb } from "../../test/db";
-import { apiKeys, captures, timelineSessions } from "../db/schema";
-import { stageEvents } from "../db/timeline-sessions";
+import { apiKeys, captures, visits } from "../db/schema";
+import { stageEvents } from "../db/visits";
 import { hashApiKey } from "../keys";
 import { buildApp } from "../app";
 
@@ -15,8 +15,8 @@ const validPayload = {
 };
 
 async function sessionEvents(db: ReturnType<typeof getTestDb>, sessionId = "session-1"): Promise<TimelineEvent[]> {
-  const [row] = await db.select().from(timelineSessions).where(eq(timelineSessions.sessionId, sessionId));
-  return (row?.events as TimelineEvent[]) ?? [];
+  const [row] = await db.select().from(visits).where(eq(visits.sessionId, sessionId));
+  return (row?.timeline as TimelineEvent[]) ?? [];
 }
 
 describe("POST /v1/timeline", () => {
@@ -219,7 +219,7 @@ describe("POST /v1/events", () => {
     expect(response.json()).toEqual({ sessionId: "session-1", staged: 1 });
     expect(await db.select().from(captures)).toHaveLength(0);
 
-    const [session] = await db.select().from(timelineSessions);
+    const [session] = await db.select().from(visits);
     expect(session.projectId).toBe(project.id);
     // Defaulted to source "server".
     expect(session.pendingEvents).toEqual([{ ...staged.events[0], source: "server" }]);
@@ -250,7 +250,7 @@ describe("POST /v1/sessions", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().sessionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await db.select().from(timelineSessions)).toHaveLength(1);
+    expect(await db.select().from(visits)).toHaveLength(1);
   });
 });
 

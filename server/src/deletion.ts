@@ -10,7 +10,7 @@ import {
   passwordResets,
   projects,
   sessions,
-  timelineSessions,
+  visits,
   users,
 } from "./db/schema";
 
@@ -26,7 +26,7 @@ export interface OrgRef {
 export async function deleteProject(ex: Executor, projectId: string): Promise<void> {
   await ex.transaction(async (tx) => {
     await tx.delete(captures).where(eq(captures.projectId, projectId));
-    await tx.delete(timelineSessions).where(eq(timelineSessions.projectId, projectId));
+    await tx.delete(visits).where(eq(visits.projectId, projectId));
     await tx.delete(apiKeys).where(eq(apiKeys.projectId, projectId));
     await tx.delete(projects).where(eq(projects.id, projectId));
   });

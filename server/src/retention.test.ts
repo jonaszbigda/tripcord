@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import type { TimelineMeta } from "@tripcord/js";
 import { createTestProject, getTestDb, resetDb, createTestUser } from "../test/db";
-import { captures, timelineSessions, users } from "./db/schema";
-import { bakeCapture } from "./db/timeline-sessions";
+import { captures, visits, users } from "./db/schema";
+import { bakeCapture } from "./db/visits";
 import { cleanupOldCaptures, runCleanup } from "./retention";
 import { findUserById } from "./db/users";
 
@@ -52,11 +52,11 @@ describe("runCleanup", () => {
     const { project } = await createTestProject(db);
     await bakeCapture(db, project.id, { sessionId: "old", reason: { type: "manual" }, events: [], meta: meta(), tags: [], occurredAt: new Date() });
     await bakeCapture(db, project.id, { sessionId: "recent", reason: { type: "manual" }, events: [], meta: meta(), tags: [], occurredAt: new Date() });
-    await db.update(timelineSessions).set({ updatedAt: new Date(Date.now() - 2 * HOUR) }).where(eq(timelineSessions.sessionId, "old"));
+    await db.update(visits).set({ updatedAt: new Date(Date.now() - 2 * HOUR) }).where(eq(visits.sessionId, "old"));
 
     await runCleanup(db, 30, false, HOUR);
 
-    const sessions = await db.select().from(timelineSessions);
+    const sessions = await db.select().from(visits);
     expect(sessions.map((s) => s.sessionId)).toEqual(["recent"]);
     // Both captures survive their sessions.
     expect(await db.select().from(captures)).toHaveLength(2);

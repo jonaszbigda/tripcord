@@ -4,7 +4,7 @@ import type { TimelineEvent, TimelineMeta, TimelinePayload } from "@tripcord/js"
 import type { Database } from "../db/client";
 import type { Project } from "../db/schema";
 import { findProjectByApiKey } from "../db/projects";
-import { bakeCapture, ensureTimelineSession, stageEvents } from "../db/timeline-sessions";
+import { bakeCapture, ensureVisit, stageEvents } from "../db/visits";
 import { FailureLimiter } from "../failure-limiter";
 import { rateLimitErrorBody } from "../rate-limit";
 import { MAX_TAGS, tagSchema } from "../tags";
@@ -177,7 +177,7 @@ export function registerIngestRoutes(app: FastifyInstance, db: Database, options
     async (request, reply) => {
       const project = request.project as Project;
       const sessionId = randomUUID();
-      await ensureTimelineSession(db, project.id, sessionId);
+      await ensureVisit(db, project.id, sessionId);
       return reply.code(201).send({ sessionId });
     }
   );

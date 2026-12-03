@@ -1,7 +1,7 @@
 import { lt } from "drizzle-orm";
 import type { Database } from "./db/client";
 import { captures } from "./db/schema";
-import { pruneTimelineSessions } from "./db/timeline-sessions";
+import { pruneStagedVisits } from "./db/visits";
 import { deleteStalePasswordResets } from "./db/password-resets";
 import { deleteExpiredSessions } from "./db/sessions";
 import { deleteStaleEmailVerifications } from "./db/email-verifications";
@@ -24,7 +24,7 @@ export async function runCleanup(
     cleanupOldCaptures(db, retentionDays),
     // Sessions older than the staging window go, along with any events still
     // staged in them. Their captures were already separated out, so they stay.
-    pruneTimelineSessions(db, stagingTtlMs),
+    pruneStagedVisits(db, stagingTtlMs),
     deleteExpiredSessions(db),
     deleteStalePasswordResets(db),
     deleteStaleEmailVerifications(db),

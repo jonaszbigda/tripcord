@@ -3,14 +3,14 @@ import { and, eq } from "drizzle-orm";
 import type { TimelineEvent, TimelineMeta } from "@tripcord/js";
 import { createTestProject, getTestDb, resetDb } from "../../test/db";
 import type { Database } from "./client";
-import { captures, timelineSessions, type TimelineSession } from "./schema";
+import { captures, visits, type Visit } from "./schema";
 import {
   bakeCapture,
-  ensureTimelineSession,
+  ensureVisit,
   MAX_SESSION_EVENTS,
-  pruneTimelineSessions,
+  pruneStagedVisits,
   stageEvents,
-} from "./timeline-sessions";
+} from "./visits";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -23,11 +23,11 @@ const event = (over: Partial<TimelineEvent> = {}): TimelineEvent => ({
 
 const meta = (): TimelineMeta => ({ url: "https://shop.example.com/checkout", userAgent: "test-agent", capturedAt: 1 });
 
-async function sessionRow(db: Database, projectId: string, sessionId: string): Promise<TimelineSession | undefined> {
+async function sessionRow(db: Database, projectId: string, sessionId: string): Promise<Visit | undefined> {
   const [row] = await db
     .select()
-    .from(timelineSessions)
-    .where(and(eq(timelineSessions.projectId, projectId), eq(timelineSessions.sessionId, sessionId)));
+    .from(visits)
+    .where(and(eq(visits.projectId, projectId), eq(visits.sessionId, sessionId)));
   return row;
 }
 
@@ -54,7 +54,7 @@ describe("timeline-session service", () => {
   it("stages without baking", async () => {
     await stageEvents(db, projectId, "s1", [event({ id: "a", timestamp: 1 })]);
     const row = await sessionRow(db, projectId, "s1");
-    expect(row).toMatchObject({ events: [] });
+    expect(row).toMatchObject({ timeline: [] });
     expect(row?.pendingEvents).toHaveLength(1);
   });
 
@@ -77,7 +77,7 @@ describe("timeline-session service", () => {
 
     expect(eventCount).toBe(2);
     const row = await sessionRow(db, projectId, "s1");
-    expect((row?.events as TimelineEvent[]).map((e) => e.id)).toEqual(["staged", "payload"]);
+    expect((row?.timeline as TimelineEvent[]).map((e) => e.id)).toEqual(["staged", "payload"]);
     expect(row?.pendingEvents).toEqual([]);
   });
 
@@ -105,14 +105,14 @@ describe("timeline-session service", () => {
     const buffer = [event({ id: "a", timestamp: 1 }), event({ id: "b", timestamp: 2 })];
     await bake(db, projectId, "s1", buffer);
     await bake(db, projectId, "s1", buffer);
-    expect((await sessionRow(db, projectId, "s1"))?.events).toHaveLength(2);
+    expect((await sessionRow(db, projectId, "s1"))?.timeline).toHaveLength(2);
   });
 
   it("dedupes content-identical events that have no id", async () => {
     const buffer = [event({ timestamp: 1, name: "same" })];
     await bake(db, projectId, "s1", buffer);
     await bake(db, projectId, "s1", buffer);
-    expect((await sessionRow(db, projectId, "s1"))?.events).toHaveLength(1);
+    expect((await sessionRow(db, projectId, "s1"))?.timeline).toHaveLength(1);
   });
 
   it("keeps staging per project for the same session id", async () => {
@@ -129,7 +129,7 @@ describe("timeline-session service", () => {
     );
     const { eventCount } = await bake(db, projectId, "s1", events);
     expect(eventCount).toBe(MAX_SESSION_EVENTS);
-    const baked = (await sessionRow(db, projectId, "s1"))?.events as TimelineEvent[];
+    const baked = (await sessionRow(db, projectId, "s1"))?.timeline as TimelineEvent[];
     expect(baked).toHaveLength(MAX_SESSION_EVENTS);
     expect(baked[0].id).toBe("e2");
     expect(baked[baked.length - 1].id).toBe(`e${MAX_SESSION_EVENTS + 1}`);
@@ -138,27 +138,27 @@ describe("timeline-session service", () => {
   it("prunes idle sessions but leaves their captures", async () => {
     await bake(db, projectId, "s1");
     await db
-      .update(timelineSessions)
+      .update(visits)
       .set({ updatedAt: new Date(Date.now() - 2 * HOUR) })
-      .where(eq(timelineSessions.sessionId, "s1"));
+      .where(eq(visits.sessionId, "s1"));
 
-    expect(await pruneTimelineSessions(db, HOUR)).toBe(1);
+    expect(await pruneStagedVisits(db, HOUR)).toBe(1);
     expect(await sessionRow(db, projectId, "s1")).toBeUndefined();
     expect(await db.select().from(captures).where(eq(captures.sessionId, "s1"))).toHaveLength(1);
   });
 
   it("keeps a recently updated session", async () => {
     await stageEvents(db, projectId, "s1", [event({ id: "a" })]);
-    expect(await pruneTimelineSessions(db, HOUR)).toBe(0);
+    expect(await pruneStagedVisits(db, HOUR)).toBe(0);
     expect(await sessionRow(db, projectId, "s1")).toBeDefined();
   });
 
-  it("ensureTimelineSession creates an empty session idempotently", async () => {
-    await ensureTimelineSession(db, projectId, "s1");
-    await ensureTimelineSession(db, projectId, "s1");
-    const rows = await db.select().from(timelineSessions).where(eq(timelineSessions.sessionId, "s1"));
+  it("ensureVisit creates an empty session idempotently", async () => {
+    await ensureVisit(db, projectId, "s1");
+    await ensureVisit(db, projectId, "s1");
+    const rows = await db.select().from(visits).where(eq(visits.sessionId, "s1"));
     expect(rows).toHaveLength(1);
-    expect(rows[0].events).toEqual([]);
+    expect(rows[0].timeline).toEqual([]);
   });
 
   it("bounds the staging buffer to MAX_SESSION_EVENTS, keeping the newest", async () => {
@@ -182,7 +182,7 @@ describe("timeline-session service", () => {
     // Drain whatever the race left staged, then assert the union with no dupes.
     await bake(db, projectId, "s1");
 
-    const ids = ((await sessionRow(db, projectId, "s1"))?.events as TimelineEvent[]).map((e) => e.id).sort();
+    const ids = ((await sessionRow(db, projectId, "s1"))?.timeline as TimelineEvent[]).map((e) => e.id).sort();
     expect(ids).toEqual(["a", "b", "c"]);
   });
 });

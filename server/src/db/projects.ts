@@ -81,7 +81,15 @@ export async function listProjects(db: Database, filter: { orgId?: string } = {}
       id: projects.id,
       orgId: projects.orgId,
       name: projects.name,
+      externalId: projects.externalId,
+      timezone: projects.timezone,
+      retentionDays: projects.retentionDays,
+      analyticsEnabled: projects.analyticsEnabled,
+      reprostepsEnabled: projects.reprostepsEnabled,
+      identityMode: projects.identityMode,
+      allowedOrigins: projects.allowedOrigins,
       createdAt: projects.createdAt,
+      updatedAt: projects.updatedAt,
       activeKeyCount: sql<number>`count(${apiKeys.id}) filter (where ${apiKeys.revokedAt} is null)`.mapWith(Number),
     })
     .from(projects)
