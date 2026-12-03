@@ -5,7 +5,21 @@ import { ME, ORG_ID } from "../test/fixtures";
 import { mockApi, renderApp, type ApiCall, type MockHandler } from "../test/utils";
 import type { Project, SessionRow, TimelineSummary } from "../types";
 
-const PROJECT: Project = { id: "proj-1", orgId: ORG_ID, name: "web", createdAt: "2026-09-01T00:00:00.000Z", activeKeyCount: 1 };
+const PROJECT: Project = {
+  id: "proj-1",
+  orgId: ORG_ID,
+  name: "web",
+  externalId: null,
+  timezone: "UTC",
+  retentionDays: 90,
+  analyticsEnabled: false,
+  reprostepsEnabled: true,
+  identityMode: "cookieless",
+  allowedOrigins: [],
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+  activeKeyCount: 1,
+};
 const PAGE = `/orgs/${ORG_ID}/projects/proj-1`;
 const BASE = `/api/orgs/${ORG_ID}/projects/proj-1/timelines`;
 const KEY = "a".repeat(32);

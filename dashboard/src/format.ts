@@ -58,3 +58,34 @@ export function safeHref(url: string): string | undefined {
     return undefined;
   }
 }
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString();
+}
+
+export function formatCompactNumber(value: number): string {
+  return Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+export function formatPercent(value: number): string {
+  return `${(value * 100).toFixed(value > 0 && value < 0.01 ? 2 : 1)}%`;
+}
+
+export function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "0s";
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes < 60) return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ${minutes % 60}m`;
+}
+
+/** "+12.4%" / "−3.1%", or "—" when the previous value is zero. */
+export function formatDelta(current: number, previous: number | undefined): string {
+  if (previous === undefined || previous === 0) return "—";
+  const delta = (current - previous) / previous;
+  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "";
+  return `${sign}${Math.abs(delta * 100).toFixed(1)}%`;
+}

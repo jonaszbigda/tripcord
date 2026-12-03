@@ -33,7 +33,15 @@ export interface Project {
   id: string;
   orgId: string;
   name: string;
+  externalId: string | null;
+  timezone: string;
+  retentionDays: number;
+  analyticsEnabled: boolean;
+  reprostepsEnabled: boolean;
+  identityMode: "cookieless" | "persistent";
+  allowedOrigins: string[];
   createdAt: string;
+  updatedAt: string;
   activeKeyCount: number;
 }
 
@@ -46,6 +54,7 @@ export interface ApiKey {
   id: string;
   projectId: string;
   prefix: string;
+  name: string | null;
   createdAt: string;
   revokedAt: string | null;
 }
@@ -154,4 +163,170 @@ export interface SessionDetail {
     events: TimelineEvent[];
   };
   captures: SessionCapture[];
+}
+
+export type AnalyticsRange = "24h" | "7d" | "30d" | "90d";
+
+export interface AnalyticsMeta {
+  range: string;
+  timezone: string;
+  interval: "hour" | "day";
+  identityMode: "cookieless" | "persistent";
+  uniqueVisitorsAreDaily: boolean;
+  includeBots: boolean;
+}
+
+export interface AnalyticsTotals {
+  pageviews: number;
+  visitors: number;
+  sessions: number;
+  events: number;
+  captures: number;
+  bounceRate: number;
+  avgDurationMs: number;
+}
+
+export interface AnalyticsSeriesPoint {
+  start: string;
+  pageviews: number;
+  visitors: number;
+  sessions: number;
+}
+
+export interface AnalyticsOverview {
+  meta: AnalyticsMeta;
+  totals: AnalyticsTotals;
+  previous?: AnalyticsTotals;
+  series: AnalyticsSeriesPoint[];
+}
+
+export interface PageRow {
+  path: string;
+  pageviews: number;
+  visitors: number;
+  entries: number;
+  exits: number;
+  bounceRate: number;
+  avgDurationMs: number;
+}
+
+export interface SourceRow {
+  channel: string;
+  source: string | null;
+  referrerHost: string | null;
+  campaign: string | null;
+  visitors: number;
+  sessions: number;
+  pageviews: number;
+}
+
+export interface AudienceRow {
+  name: string;
+  visitors: number;
+  pageviews: number;
+}
+
+export interface AudienceReport {
+  meta: AnalyticsMeta;
+  devices: AudienceRow[];
+  browsers: AudienceRow[];
+  os: AudienceRow[];
+  countries: AudienceRow[];
+  languages: AudienceRow[];
+}
+
+export interface EventRow {
+  name: string;
+  count: number;
+  uniqueSessions: number;
+  lastSeen: string;
+}
+
+export interface VisitRow {
+  sessionId: string;
+  visitId: string;
+  startedAt: string;
+  lastSeenAt: string;
+  durationMs: number;
+  entryPath: string | null;
+  exitPath: string | null;
+  pageviewCount: number;
+  customEventCount: number;
+  captureCount: number;
+  channel: string | null;
+  source: string | null;
+  referrerHost: string | null;
+  deviceType: string | null;
+  browser: string | null;
+  os: string | null;
+  country: string | null;
+  isBot: boolean;
+  isBounce: boolean;
+  visitorKey: string | null;
+}
+
+export interface VisitPage {
+  meta: AnalyticsMeta;
+  sessions: VisitRow[];
+  nextCursor: string | null;
+}
+
+export interface VisitDetail {
+  visit: VisitRow;
+  pageviews: Array<{
+    id: string;
+    path: string;
+    url: string;
+    title: string | null;
+    referrer: string | null;
+    occurredAt: string;
+    durationMs: number | null;
+  }>;
+  events: Array<{ id: string; name: string; data: unknown; type: string; occurredAt: string }>;
+  captures: Array<{
+    id: string;
+    reasonType: string;
+    reason: unknown;
+    meta: unknown;
+    tags: string[];
+    occurredAt: string;
+    receivedAt: string;
+  }>;
+  timeline: TimelineEvent[];
+}
+
+export interface RealtimeReport {
+  meta: AnalyticsMeta;
+  activeVisitors: number;
+  pageviews: number;
+  paths: Array<{ path: string; visitors: number }>;
+}
+
+export interface ServiceToken {
+  id: string;
+  orgId: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface CreatedServiceToken {
+  serviceToken: ServiceToken;
+  token: string;
+}
+
+export interface AnalyticsFilters {
+  range: AnalyticsRange;
+  path?: string;
+  channel?: string;
+  source?: string;
+  country?: string;
+  device?: string;
+  browser?: string;
+  os?: string;
+  event?: string;
+  bots?: "exclude" | "include" | "only";
 }

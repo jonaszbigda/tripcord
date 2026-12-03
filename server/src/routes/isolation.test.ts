@@ -41,6 +41,15 @@ const CASES: RouteCase[] = [
   { route: "DELETE /api/orgs/:orgId/invites/:inviteId", url: (f) => `/api/orgs/${f.orgId}/invites/${f.inviteId}` },
   { route: "GET /api/orgs/:orgId/projects", url: (f) => `/api/orgs/${f.orgId}/projects` },
   {
+    route: "GET /api/orgs/:orgId/projects/:projectId",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}`,
+  },
+  {
+    route: "PATCH /api/orgs/:orgId/projects/:projectId",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}`,
+    body: { retentionDays: 30 },
+  },
+  {
     route: "GET /api/orgs/:orgId/service-tokens",
     url: (f) => `/api/orgs/${f.orgId}/service-tokens`,
   },
