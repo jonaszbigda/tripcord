@@ -69,6 +69,46 @@ const CASES: RouteCase[] = [
     url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/timelines/${f.sessionId}`,
   },
   {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/overview",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/overview`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/timeseries",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/timeseries`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/pages",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/pages`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/sources",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/sources`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/audience",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/audience`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/events",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/events`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/realtime",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/realtime`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/sessions",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/sessions`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/sessions/:sessionId",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/sessions/${f.sessionId}`,
+  },
+  {
+    route: "GET /api/orgs/:orgId/projects/:projectId/analytics/export",
+    url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/analytics/export`,
+  },
+  {
     route: "GET /api/orgs/:orgId/projects/:projectId/export",
     url: (f) => `/api/orgs/${f.orgId}/projects/${f.projectId}/export`,
   },

@@ -22,6 +22,7 @@ import { registerPasswordResetRoutes } from "./routes/password-reset";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerTimelineReadRoutes } from "./routes/timelines";
+import { registerAnalyticsRoutes } from "./routes/analytics";
 import { SERVER_VERSION } from "./version";
 
 export interface AppOptions {
@@ -201,6 +202,7 @@ export async function buildApp(db: Database, options: AppOptions = {}): Promise<
   registerInviteRoutes(app, ctx);
   registerProjectRoutes(app, ctx);
   registerTimelineReadRoutes(app, ctx);
+  registerAnalyticsRoutes(app, ctx);
   registerGithubRoutes(app, ctx);
 
   return app;
