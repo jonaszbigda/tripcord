@@ -166,6 +166,11 @@ After upgrading, for each existing project:
 
 ## API
 
+The cookie-authenticated dashboard API lives under `/api/orgs/...`. The
+server-to-server **service API** lives under `/api/service`, authenticates with
+an org-scoped bearer token and never reads cookies. See
+[docs/service-api.md](../docs/service-api.md) for the full contract.
+
 `POST /v1/collect` — records analytics in a batch: pageviews and custom events,
 idempotent on the client-supplied `pageview.id` / `event.id`. Requires the same
 project key. Returns `202 { sessionId, visitId, accepted: { pageviews, events } }`.

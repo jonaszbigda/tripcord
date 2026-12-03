@@ -426,3 +426,48 @@ describe("runCli", () => {
     });
   });
 });
+
+describe("service token CLI", () => {
+  beforeEach(async () => {
+    await resetDb(getTestDb());
+  });
+
+  it("creates, lists and revokes a scoped token", async () => {
+    const org = await createTestOrg(getTestDb(), "Acme");
+    const created = await run([
+      "token",
+      "create",
+      "--org",
+      org.id,
+      "--name",
+      "ezweb",
+      "--scopes",
+      "projects:write,analytics:read",
+    ]);
+    expect(created.code).toBe(0);
+    const token = created.stdout.find((line) => line.startsWith("tps_"));
+    expect(token).toMatch(/^tps_/);
+    expect(created.stdout.join("\n")).toContain("Store this service token now");
+
+    const listed = await run(["token", "list"]);
+    expect(listed.code).toBe(0);
+    expect(listed.stdout.join("\n")).toContain("ezweb");
+    expect(listed.stdout.join("\n")).toContain("projects:write,analytics:read");
+
+    const tokens = await getTestDb().query.serviceTokens.findMany();
+    const revoked = await run(["token", "revoke", tokens[0].id]);
+    expect(revoked.code).toBe(0);
+    expect(revoked.stdout[0]).toContain("Revoked service token");
+    expect((await getTestDb().query.serviceTokens.findMany())[0].revokedAt).not.toBeNull();
+  });
+
+  it("rejects unknown scopes and missing options", async () => {
+    const org = await createTestOrg(getTestDb(), "Acme");
+    const bad = await run(["token", "create", "--org", org.id, "--name", "x", "--scopes", "nope"]);
+    expect(bad.code).toBe(2);
+    expect(bad.stderr[0]).toContain("Invalid scopes");
+    const missing = await run(["token", "create", "--org", org.id]);
+    expect(missing.code).toBe(2);
+    expect(missing.stderr[0]).toContain("--name");
+  });
+});

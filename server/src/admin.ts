@@ -9,6 +9,12 @@ import { generatePassword } from "./auth/tokens";
 import { deleteUserSessions } from "./db/sessions";
 import { findUserByEmail, normalizeEmail, setPasswordHash } from "./db/users";
 import { createSignupInvite, listPendingSignupInvites, revokeSignupInvite } from "./db/invites";
+import {
+  createServiceToken,
+  listServiceTokens,
+  revokeServiceTokenById,
+} from "./service/tokens";
+import { normalizeScopes, SERVICE_SCOPES } from "./service/scopes";
 import { deleteOrg, deleteUser, orgDeletionSummary, planUserDeletion, type OrgRef } from "./deletion";
 import { signupInviteMail, type Mailer } from "./email";
 import { EMAIL_PATTERN } from "./routes/auth";
@@ -27,6 +33,10 @@ Commands:
   key create <projectId>                  Create an additional API key for a project
   key list <projectId>                    List a project's API keys
   key revoke <keyId>                      Revoke an API key
+  token create --org <orgId> --name <name> --scopes <a,b>
+                                          Create an org-scoped service token (scopes: ${SERVICE_SCOPES.join(", ")})
+  token list [--org <orgId>]              List service tokens
+  token revoke <tokenId>                  Revoke a service token
   user reset-password <email>             Set a new random password and log the user out everywhere
   user delete <email> [--yes]             Delete a user and the orgs where they're the only member
   org delete <orgId> [--yes]              Delete an org with its projects, keys and timelines
@@ -49,6 +59,8 @@ export interface CliDeps {
 // Which options each command accepts. --help works everywhere.
 const COMMAND_OPTIONS: Record<string, readonly string[]> = {
   "project create": ["org"],
+  "token create": ["org", "name", "scopes"],
+  "token list": ["org"],
   "invite create": ["email"],
   "user delete": ["yes"],
   "org delete": ["yes"],
@@ -83,7 +95,7 @@ export async function runCli(
       throw new CliError("Missing command", 2, true);
     }
     const command = `${group} ${action ?? ""}`;
-    for (const option of ["org", "email", "yes"] as const) {
+    for (const option of ["org", "email", "yes", "name", "scopes"] as const) {
       if (values[option] !== undefined && !(COMMAND_OPTIONS[command] ?? []).includes(option)) {
         throw new CliError(`Unknown option: --${option}`, 2, true);
       }
@@ -108,6 +120,18 @@ export async function runCli(
         return await keyList(db, out, parseId(singleArg(rest, "<projectId>")));
       case "key revoke":
         return await keyRevoke(db, out, parseId(singleArg(rest, "<keyId>")));
+      case "token create": {
+        if (values.org === undefined) throw new CliError("Missing option: --org <orgId>", 2, true);
+        if (values.name === undefined) throw new CliError("Missing option: --name <name>", 2, true);
+        if (values.scopes === undefined) throw new CliError("Missing option: --scopes <a,b>", 2, true);
+        noArgs(rest);
+        return await tokenCreate(db, out, parseId(values.org), values.name, values.scopes);
+      }
+      case "token list":
+        noArgs(rest);
+        return await tokenList(db, out, values.org === undefined ? undefined : parseId(values.org));
+      case "token revoke":
+        return await tokenRevoke(db, out, parseId(singleArg(rest, "<tokenId>")));
       case "user reset-password":
         return await userResetPassword(db, out, singleArg(rest, "<email>"));
       case "user delete":
@@ -142,6 +166,8 @@ interface ParsedValues {
   org?: string;
   email?: string;
   yes?: boolean;
+  name?: string;
+  scopes?: string;
 }
 
 function parsePositionals(argv: string[]): { values: ParsedValues; positionals: string[] } {
@@ -156,6 +182,8 @@ function parsePositionals(argv: string[]): { values: ParsedValues; positionals: 
         org: { type: "string" },
         email: { type: "string" },
         yes: { type: "boolean" },
+        name: { type: "string" },
+        scopes: { type: "string" },
       },
     });
   } catch (error) {
@@ -381,5 +409,65 @@ async function inviteRevoke(db: Database, out: CliOutput, inviteId: string): Pro
     throw new CliError(`Pending signup invite not found: ${inviteId}`, 1);
   }
   out.stdout(`Revoked signup invite ${inviteId}`);
+  return 0;
+}
+
+
+async function tokenCreate(
+  db: Database,
+  out: CliOutput,
+  orgId: string,
+  rawName: string,
+  rawScopes: string
+): Promise<number> {
+  const name = rawName.trim();
+  if (!name) throw new CliError("Token name is required", 2);
+  if (hasControlChars(name)) throw new CliError("Token name must not contain control characters", 2);
+  if (!(await findOrg(db, orgId))) throw new CliError(`Org not found: ${orgId}`, 1);
+  const scopes = normalizeScopes(rawScopes.split(",").map((scope) => scope.trim()).filter(Boolean));
+  if (!scopes || scopes.length === 0) {
+    throw new CliError(`Invalid scopes. Use a comma-separated subset of: ${SERVICE_SCOPES.join(", ")}`, 2);
+  }
+  const created = await createServiceToken(db, { orgId, name, scopes });
+  out.stdout(`Created service token "${name}" for org ${orgId}`);
+  out.stdout(created.token);
+  out.stdout("Store this service token now. It will not be shown again.");
+  return 0;
+}
+
+async function tokenList(db: Database, out: CliOutput, orgId?: string): Promise<number> {
+  const orgs = orgId ? await Promise.all([findOrg(db, orgId)]) : await listOrgs(db);
+  if (orgId && !orgs[0]) throw new CliError(`Org not found: ${orgId}`, 1);
+  const rows: string[][] = [];
+  for (const org of orgs) {
+    if (!org) continue;
+    for (const token of await listServiceTokens(db, org.id)) {
+      rows.push([
+        token.id,
+        org.id,
+        stripControlChars(org.name),
+        stripControlChars(token.name),
+        token.prefix,
+        token.scopes.join(","),
+        token.createdAt.toISOString(),
+        token.lastUsedAt?.toISOString() ?? "-",
+        token.revokedAt?.toISOString() ?? "-",
+      ]);
+    }
+  }
+  if (rows.length === 0) {
+    out.stdout("No service tokens.");
+    return 0;
+  }
+  formatTable(["ID", "ORG", "ORG NAME", "NAME", "PREFIX", "SCOPES", "CREATED", "LAST USED", "REVOKED"], rows).forEach(
+    (line) => out.stdout(line)
+  );
+  return 0;
+}
+
+async function tokenRevoke(db: Database, out: CliOutput, tokenId: string): Promise<number> {
+  const token = await revokeServiceTokenById(db, tokenId);
+  if (!token) throw new CliError(`Service token not found: ${tokenId}`, 1);
+  out.stdout(`Revoked service token ${token.prefix} (${token.id})`);
   return 0;
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { apiKeys, projects, type ApiKey, type Project } from "./schema";
 import { generateApiKey, hashApiKey } from "../keys";
@@ -10,7 +10,7 @@ export interface CreatedProject {
 }
 
 /** A key as it may be shown to users — everything except the hash. */
-export type ApiKeySummary = Pick<ApiKey, "id" | "projectId" | "prefix" | "createdAt" | "revokedAt">;
+export type ApiKeySummary = Pick<ApiKey, "id" | "projectId" | "prefix" | "name" | "createdAt" | "revokedAt">;
 
 export interface CreatedApiKey {
   apiKey: ApiKeySummary;
@@ -32,13 +32,51 @@ const apiKeySummaryColumns = {
   id: apiKeys.id,
   projectId: apiKeys.projectId,
   prefix: apiKeys.prefix,
+  name: apiKeys.name,
   createdAt: apiKeys.createdAt,
   revokedAt: apiKeys.revokedAt,
 };
 
-export async function createProject(db: Database, orgId: string, name: string): Promise<CreatedProject> {
+export interface ProjectSettings {
+  name?: string;
+  externalId?: string | null;
+  timezone?: string;
+  retentionDays?: number;
+  analyticsEnabled?: boolean;
+  reprostepsEnabled?: boolean;
+  identityMode?: string;
+  allowedOrigins?: string[];
+}
+
+export interface CreateProjectOptions extends ProjectSettings {
+  /** The service API mints keys separately; the dashboard still gets one. */
+  createKey?: boolean;
+}
+
+export async function createProject(
+  db: Database,
+  orgId: string,
+  name: string,
+  options: CreateProjectOptions = {}
+): Promise<CreatedProject> {
   return db.transaction(async (tx) => {
-    const [project] = await tx.insert(projects).values({ orgId, name }).returning();
+    const [project] = await tx
+      .insert(projects)
+      .values({
+        orgId,
+        name,
+        externalId: options.externalId ?? null,
+        ...(options.timezone === undefined ? {} : { timezone: options.timezone }),
+        ...(options.retentionDays === undefined ? {} : { retentionDays: options.retentionDays }),
+        ...(options.analyticsEnabled === undefined ? {} : { analyticsEnabled: options.analyticsEnabled }),
+        ...(options.reprostepsEnabled === undefined ? {} : { reprostepsEnabled: options.reprostepsEnabled }),
+        ...(options.identityMode === undefined ? {} : { identityMode: options.identityMode }),
+        ...(options.allowedOrigins === undefined ? {} : { allowedOrigins: options.allowedOrigins }),
+      })
+      .returning();
+    if (options.createKey === false) {
+      return { project, key: "" };
+    }
     const generated = generateApiKey();
     await tx.insert(apiKeys).values({
       projectId: project.id,
@@ -61,7 +99,7 @@ export async function findProjectByApiKey(db: Database, key: string): Promise<Pr
   return found?.project;
 }
 
-export async function createApiKey(db: Database, projectId: string): Promise<CreatedApiKey | undefined> {
+export async function createApiKey(db: Database, projectId: string, name?: string): Promise<CreatedApiKey | undefined> {
   const [project] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
   if (!project) {
     return undefined;
@@ -69,7 +107,7 @@ export async function createApiKey(db: Database, projectId: string): Promise<Cre
   const generated = generateApiKey();
   const [apiKey] = await db
     .insert(apiKeys)
-    .values({ projectId, keyHash: generated.hash, prefix: generated.prefix })
+    .values({ projectId, keyHash: generated.hash, prefix: generated.prefix, name: name ?? null })
     .returning(apiKeySummaryColumns);
   return { apiKey, key: generated.key };
 }
@@ -146,4 +184,91 @@ export async function findApiKeyInOrg(
     .where(and(eq(apiKeys.id, keyId), eq(apiKeys.projectId, projectId), eq(projects.orgId, orgId)))
     .limit(1);
   return apiKey;
+}
+
+
+export async function findProjectByExternalId(
+  db: Database,
+  orgId: string,
+  externalId: string
+): Promise<Project | undefined> {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.orgId, orgId), eq(projects.externalId, externalId)))
+    .limit(1);
+  return project;
+}
+
+export async function updateProjectSettings(
+  db: Database,
+  projectId: string,
+  settings: ProjectSettings
+): Promise<Project | undefined> {
+  const [project] = await db
+    .update(projects)
+    .set({
+      ...(settings.name === undefined ? {} : { name: settings.name }),
+      ...(settings.externalId === undefined ? {} : { externalId: settings.externalId }),
+      ...(settings.timezone === undefined ? {} : { timezone: settings.timezone }),
+      ...(settings.retentionDays === undefined ? {} : { retentionDays: settings.retentionDays }),
+      ...(settings.analyticsEnabled === undefined ? {} : { analyticsEnabled: settings.analyticsEnabled }),
+      ...(settings.reprostepsEnabled === undefined ? {} : { reprostepsEnabled: settings.reprostepsEnabled }),
+      ...(settings.identityMode === undefined ? {} : { identityMode: settings.identityMode }),
+      ...(settings.allowedOrigins === undefined ? {} : { allowedOrigins: settings.allowedOrigins }),
+      updatedAt: sql`now()`,
+    })
+    .where(eq(projects.id, projectId))
+    .returning();
+  return project;
+}
+
+export interface ProjectCursor {
+  createdAt: string;
+  id: string;
+}
+
+export function encodeProjectCursor(cursor: ProjectCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+export function decodeProjectCursor(value: string): ProjectCursor | undefined {
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
+    return typeof parsed.createdAt === "string" && typeof parsed.id === "string"
+      ? { createdAt: parsed.createdAt, id: parsed.id }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keyset-paged project list for the service API. */
+export async function listProjectsPage(
+  db: Database,
+  orgId: string,
+  page: { limit: number; cursor?: ProjectCursor }
+): Promise<{ projects: Project[]; nextCursor: string | null }> {
+  const cursor = page.cursor
+    ? or(
+        gt(projects.createdAt, new Date(page.cursor.createdAt)),
+        and(eq(projects.createdAt, new Date(page.cursor.createdAt)), gt(projects.id, page.cursor.id))
+      )
+    : undefined;
+  const rows = await db
+    .select()
+    .from(projects)
+    .where(cursor ? and(eq(projects.orgId, orgId), cursor) : eq(projects.orgId, orgId))
+    .orderBy(asc(projects.createdAt), asc(projects.id))
+    .limit(page.limit + 1);
+  const hasMore = rows.length > page.limit;
+  const projectsPage = hasMore ? rows.slice(0, page.limit) : rows;
+  const last = projectsPage[projectsPage.length - 1];
+  return {
+    projects: projectsPage,
+    nextCursor:
+      hasMore && last
+        ? encodeProjectCursor({ createdAt: last.createdAt.toISOString(), id: last.id })
+        : null,
+  };
 }

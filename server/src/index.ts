@@ -27,6 +27,7 @@ async function main(): Promise<void> {
     analyticsRateLimitWindow: process.env.ANALYTICS_RATE_LIMIT_WINDOW,
     visitorHashSecret: process.env.VISITOR_HASH_SECRET,
     geoCountryHeader: process.env.GEO_COUNTRY_HEADER,
+    serviceRateLimitMax: process.env.SERVICE_RATE_LIMIT_MAX ? Number(process.env.SERVICE_RATE_LIMIT_MAX) : undefined,
     bodyLimit: process.env.BODY_LIMIT_BYTES ? Number(process.env.BODY_LIMIT_BYTES) : undefined,
     logLevel: process.env.LOG_LEVEL,
     publicUrl: dashboard.publicUrl,

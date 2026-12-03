@@ -23,6 +23,8 @@ import { registerProjectRoutes } from "./routes/projects";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerTimelineReadRoutes } from "./routes/timelines";
 import { registerAnalyticsRoutes } from "./routes/analytics";
+import { registerServiceRoutes } from "./routes/service";
+import { registerServiceTokenRoutes } from "./routes/service-tokens";
 import { SERVER_VERSION } from "./version";
 
 export interface AppOptions {
@@ -37,6 +39,9 @@ export interface AppOptions {
   visitorHashSecret?: string;
   /** Trusted proxy header carrying the country. Default cf-ipcountry. */
   geoCountryHeader?: string;
+  /** Service API requests per token per window. Default 600. */
+  serviceRateLimitMax?: number;
+  serviceRateLimitWindow?: string;
   bodyLimit?: number;
   logLevel?: string;
   /** Where logs go. Default stdout; tests pass a stream to read them. */
@@ -203,6 +208,11 @@ export async function buildApp(db: Database, options: AppOptions = {}): Promise<
   registerProjectRoutes(app, ctx);
   registerTimelineReadRoutes(app, ctx);
   registerAnalyticsRoutes(app, ctx);
+  registerServiceTokenRoutes(app, ctx);
+  registerServiceRoutes(app, ctx, {
+    serviceRateLimitMax: options.serviceRateLimitMax,
+    serviceRateLimitWindow: options.serviceRateLimitWindow,
+  });
   registerGithubRoutes(app, ctx);
 
   return app;

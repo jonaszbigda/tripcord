@@ -41,6 +41,11 @@ const JSON_CONTENT_TYPE = /^application\/json\s*(;|$)/i;
 // Content-Type, since Fastify rejects an empty body declared as JSON.
 export function csrfGuard(publicOrigin: string) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
+    // The service API authenticates with a bearer token and never reads a
+    // session cookie, so a forged browser request has no credentials to use.
+    if (/^\/api\/service(\/|\?|$)/.test(request.url)) {
+      return;
+    }
     if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
       return;
     }
