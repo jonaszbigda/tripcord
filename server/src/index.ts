@@ -23,6 +23,10 @@ async function main(): Promise<void> {
   const app = await buildApp(db, {
     rateLimitMax: process.env.RATE_LIMIT_MAX ? Number(process.env.RATE_LIMIT_MAX) : undefined,
     rateLimitWindow: process.env.RATE_LIMIT_WINDOW,
+    analyticsRateLimitMax: process.env.ANALYTICS_RATE_LIMIT_MAX ? Number(process.env.ANALYTICS_RATE_LIMIT_MAX) : undefined,
+    analyticsRateLimitWindow: process.env.ANALYTICS_RATE_LIMIT_WINDOW,
+    visitorHashSecret: process.env.VISITOR_HASH_SECRET,
+    geoCountryHeader: process.env.GEO_COUNTRY_HEADER,
     bodyLimit: process.env.BODY_LIMIT_BYTES ? Number(process.env.BODY_LIMIT_BYTES) : undefined,
     logLevel: process.env.LOG_LEVEL,
     publicUrl: dashboard.publicUrl,
@@ -39,7 +43,13 @@ async function main(): Promise<void> {
     app.log.warn(warning);
   }
 
-  const retentionDays = process.env.RETENTION_DAYS ? Number(process.env.RETENTION_DAYS) : 30;
+  if (!process.env.VISITOR_HASH_SECRET) {
+    app.log.warn(
+      "VISITOR_HASH_SECRET is empty: cookieless visitor keys are disabled, so unique visitors fall back to sessions"
+    );
+  }
+
+  const retentionDays = process.env.RETENTION_DAYS ? Number(process.env.RETENTION_DAYS) : 90;
   const stagingTtlMs = parseDurationMs(process.env.STAGING_TTL ?? "24h");
   scheduleCleanup(db, retentionDays, isEmailVerificationActive(dashboard.signup, hasMailer), stagingTtlMs);
 

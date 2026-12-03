@@ -143,10 +143,15 @@ After upgrading, for each existing project:
 | -------------------- | -------- | -------------- | -------------------------------------------------------------------------- |
 | `DATABASE_URL`        | yes      | —              | Postgres connection string.                                              |
 | `PORT`                | no       | `3000`         | Port the HTTP server listens on.                                          |
-| `RETENTION_DAYS`      | no       | `30`           | Captures older than this many days are deleted by the retention job.      |
+| `RETENTION_DAYS`      | no       | `90`           | Default retention for visits, pageviews, events and captures. A project can override it (1–730 days). |
 | `STAGING_TTL`         | no       | `24h`          | How long staged (not-yet-baked) events and idle sessions are kept before the retention job prunes them. Accepts `s`/`m`/`h`/`d`, e.g. `1h`, `7d`. |
 | `RATE_LIMIT_MAX`      | no       | `100`          | Max ingest requests (`/v1/timeline`, `/v1/events`, `/v1/sessions`) per project per `RATE_LIMIT_WINDOW`. |
 | `RATE_LIMIT_WINDOW`   | no       | `1 minute`     | Rate-limit window, as a string `@fastify/rate-limit` understands.         |
+| `ANALYTICS_RATE_LIMIT_MAX` | no    | `600`          | Collect requests per project per window.                                  |
+| `ANALYTICS_RATE_LIMIT_WINDOW` | no | `1 minute`     | Collect rate-limit window.                                                |
+| `SERVICE_RATE_LIMIT_MAX` | no     | `600`          | Service API requests per token per window.                                |
+| `VISITOR_HASH_SECRET` | no       | —              | HMAC secret for cookieless daily visitor keys. Without it unique visitors fall back to sessions. |
+| `GEO_COUNTRY_HEADER`  | no       | `cf-ipcountry` | Trusted proxy header carrying a two-letter country. Empty disables geo.    |
 | `BODY_LIMIT_BYTES`    | no       | `262144` (256 KiB) | Max accepted request body size, in bytes.                            |
 | `LOG_LEVEL`           | no       | `info`         | Pino log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`).       |
 | `PUBLIC_URL`           | no       | `http://localhost:3000` | The dashboard's external URL. Used for the same-origin check on `/api`, `Secure` cookies (when https), invite links and the GitHub callback. |
@@ -156,10 +161,17 @@ After upgrading, for each existing project:
 | `GITHUB_BASE_URL`      | no       | `https://github.com` | GitHub Enterprise Server URL.                                       |
 | `SMTP_URL`             | no       | —              | SMTP connection URL, e.g. `smtps://user:pass@smtp.example.com:465`. With `EMAIL_FROM`, enables password reset by email and `invite create --email`. With SIGNUP=open, also turns on email verification for password signups. |
 | `EMAIL_FROM`           | no       | —              | From header of those emails, e.g. `Tripcord <no-reply@example.com>`. Setting only one of the two fails startup. |
-| `TRUST_PROXY`          | no       | `false`        | Set `true` behind a reverse proxy so login and invalid-key limits see client IPs. |
+| `TRUST_PROXY`          | no       | `false`        | Set `true` behind a reverse proxy so login, rate limits and the cookieless visitor hash see real client IPs. |
 | `DASHBOARD_DIR`        | no       | `../dashboard/dist` next to the server | Where the built dashboard is served from.         |
 
 ## API
+
+`POST /v1/collect` — records analytics in a batch: pageviews and custom events,
+idempotent on the client-supplied `pageview.id` / `event.id`. Requires the same
+project key. Returns `202 { sessionId, visitId, accepted: { pageviews, events } }`.
+At most 100 pageviews and 100 events per request. A request with a `durationMs`
+pageview is treated as a pageleave: it updates the existing pageview instead of
+counting a second one.
 
 `POST /v1/timeline` — records a capture and **bakes** the session: it merges the
 session's staged events with the ones in the payload, deduped by event `id` (or a
