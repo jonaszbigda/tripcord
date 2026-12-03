@@ -14,6 +14,7 @@ import {
   type ReasonType,
   type TimelineFilters,
 } from "../db/session-reads";
+import { isTimeZone } from "../lib/time";
 import { MAX_TAGS, tagSchema } from "../tags";
 import type { ApiContext } from "./context";
 import { httpError } from "./errors";
@@ -40,21 +41,7 @@ function querySchema(properties: Record<string, unknown>) {
   return { type: "object", properties, additionalProperties: false };
 }
 
-const TIME_ZONE_SHAPE = /^[A-Za-z0-9_+\-/]{1,64}$/;
-
-// Intl validates against the same IANA database Postgres uses. The shape check
-// keeps anything else (POSIX zone strings, SQL) away from AT TIME ZONE.
-export function isTimeZone(value: string): boolean {
-  if (!TIME_ZONE_SHAPE.test(value)) {
-    return false;
-  }
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isTimeZone } from "../lib/time";
 
 /** e.g. "web-shop-2026-09-24.ndjson". */
 export function exportFilename(projectName: string, date: Date): string {
