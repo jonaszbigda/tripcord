@@ -85,6 +85,57 @@ import { ErrorBoundary } from "@tripcord/js/react";
 </ErrorBoundary>;
 ```
 
+## Analytics (opt-in)
+
+The same client can also record privacy-first analytics: pageviews, sessions,
+visitors, sources, devices and custom events. It is **off by default**, so
+existing integrations keep sending only reprosteps.
+
+```ts
+import { init, track, capture, pageview, flush, getSessionId } from "@tripcord/js";
+
+init({
+  endpoint: "https://tripcord.example.com/v1/timeline",
+  apiKey: "tpk_…",
+  analytics: {
+    enabled: true,
+    autoPageviews: true,          // default when enabled
+    visitorIdentity: "cookieless", // or "persistent" after consent
+    respectDoNotTrack: true,       // default
+  },
+  reprosteps: { enabled: true, persist: true, maxEvents: 50 },
+});
+
+track("cta_click", { label: "hero" }); // analytics event + reprostep breadcrumb
+await flush();                          // send the analytics queue now
+const id = getSessionId();              // join server-side data to this session
+```
+
+- **Endpoint.** The collect endpoint is derived from `endpoint` by replacing a
+  trailing `/v1/timeline` with `/v1/collect`. Pass `analyticsEndpoint` to
+  override it.
+- **Sessions and pageviews.** With `autoPageviews` on, one pageview is sent on
+  init and one on each SPA navigation (`pushState`, `replaceState`, `popstate`).
+  Hash-only changes are ignored. Call `pageview(url?)` for custom routers.
+  `dispose()` restores the history methods and removes every listener.
+- **Identity.** `cookieless` (default) stores no visitor id; the server derives
+  a non-reversible daily key from IP + user agent. Unique visitors are therefore
+  **daily**, not unique across a multi-day range. `persistent` stores a random
+  id in `localStorage`; only use it after your app has consent. The SDK does not
+  decide consent for you. `none` behaves like cookieless with no visitor id.
+- **Storage.** Analytics needs a session id across page loads, so it keeps one in
+  `sessionStorage` under `tripcord:session` (or memory when storage is blocked).
+  `persist: false` only disables the reprostep buffer's storage; analytics is
+  not affected. When analytics is off, nothing analytics-related is written.
+- **DNT/GPC.** With `respectDoNotTrack` (default), `navigator.doNotTrack === "1"`
+  or `globalPrivacyControl === true` disables analytics but leaves error
+  capture and reprosteps working.
+- **Failures.** A failed analytics request is logged and dropped; it never
+  throws and never prevents a capture from being sent.
+- **Analytics only.** `reprosteps: false` disables the buffer, error hooks and
+  `capture()` (which becomes a warning); `track()` and pageviews still go to
+  analytics.
+
 ### Server-side (Node)
 
 `@tripcord/js/node` sends a backend's own breadcrumbs into the same session as

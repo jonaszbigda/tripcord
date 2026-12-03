@@ -68,7 +68,21 @@ describe("project routes", () => {
     const response = await call(app, "GET", `/api/orgs/${org.id}/projects`, { cookie });
 
     expect(response.json().projects).toEqual([
-      { id: project.id, orgId: org.id, name: "mine", createdAt: expect.any(String), activeKeyCount: 1 },
+      {
+        id: project.id,
+        orgId: org.id,
+        name: "mine",
+        externalId: null,
+        timezone: "UTC",
+        retentionDays: 90,
+        analyticsEnabled: true,
+        reprostepsEnabled: true,
+        identityMode: "cookieless",
+        allowedOrigins: [],
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+        activeKeyCount: 1,
+      },
     ]);
   });
 

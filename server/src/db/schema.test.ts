@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { sql } from "drizzle-orm";
 import { createTestOrg, getTestDb, resetDb } from "../../test/db";
 import { apiKeys, projects } from "./schema";
 
@@ -24,5 +25,24 @@ describe("schema wiring", () => {
     expect(found?.name).toBe("test project");
     expect(key?.keyHash).toBe("hash-123");
     expect(key?.revokedAt).toBeNull();
+  });
+});
+
+
+describe("privacy invariants", () => {
+  it("has no IP-address column anywhere", async () => {
+    const db = getTestDb();
+    const result = await db.execute<{ table_name: string; column_name: string }>(sql`
+      SELECT table_name, column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND (
+          lower(column_name) = 'ip'
+          OR lower(column_name) LIKE '%ip_address%'
+          OR lower(column_name) LIKE 'client_ip%'
+          OR lower(column_name) LIKE '%remote_addr%'
+        )
+    `);
+    expect(result.rows).toEqual([]);
   });
 });

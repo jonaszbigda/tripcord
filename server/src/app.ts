@@ -22,6 +22,9 @@ import { registerPasswordResetRoutes } from "./routes/password-reset";
 import { registerProjectRoutes } from "./routes/projects";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerTimelineReadRoutes } from "./routes/timelines";
+import { registerAnalyticsRoutes } from "./routes/analytics";
+import { registerServiceRoutes } from "./routes/service";
+import { registerServiceTokenRoutes } from "./routes/service-tokens";
 import { SERVER_VERSION } from "./version";
 
 export interface AppOptions {
@@ -29,6 +32,16 @@ export interface AppOptions {
   rateLimitWindow?: string;
   /** Ingest requests with an unknown or revoked key allowed per IP per minute. Default 30. */
   invalidKeyLimitMax?: number;
+  /** Collect requests per project per window. Default 600. */
+  analyticsRateLimitMax?: number;
+  analyticsRateLimitWindow?: string;
+  /** HMAC secret for cookieless visitor keys. Empty disables them. */
+  visitorHashSecret?: string;
+  /** Trusted proxy header carrying the country. Default cf-ipcountry. */
+  geoCountryHeader?: string;
+  /** Service API requests per token per window. Default 600. */
+  serviceRateLimitMax?: number;
+  serviceRateLimitWindow?: string;
   bodyLimit?: number;
   logLevel?: string;
   /** Where logs go. Default stdout; tests pass a stream to read them. */
@@ -166,6 +179,10 @@ export async function buildApp(db: Database, options: AppOptions = {}): Promise<
         rateLimitMax: options.rateLimitMax ?? 100,
         rateLimitWindow: options.rateLimitWindow ?? "1 minute",
         invalidKeyLimitMax: options.invalidKeyLimitMax ?? 30,
+        analyticsRateLimitMax: options.analyticsRateLimitMax,
+        analyticsRateLimitWindow: options.analyticsRateLimitWindow,
+        visitorHashSecret: options.visitorHashSecret,
+        geoCountryHeader: options.geoCountryHeader,
       });
     },
     { prefix: "/v1" }
@@ -190,6 +207,12 @@ export async function buildApp(db: Database, options: AppOptions = {}): Promise<
   registerInviteRoutes(app, ctx);
   registerProjectRoutes(app, ctx);
   registerTimelineReadRoutes(app, ctx);
+  registerAnalyticsRoutes(app, ctx);
+  registerServiceTokenRoutes(app, ctx);
+  registerServiceRoutes(app, ctx, {
+    serviceRateLimitMax: options.serviceRateLimitMax,
+    serviceRateLimitWindow: options.serviceRateLimitWindow,
+  });
   registerGithubRoutes(app, ctx);
 
   return app;

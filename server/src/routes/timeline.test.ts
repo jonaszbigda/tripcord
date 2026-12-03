@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import type { TimelineEvent } from "@tripcord/js";
 import { createTestProject, getTestDb, resetDb } from "../../test/db";
-import { apiKeys, captures, timelineSessions } from "../db/schema";
-import { stageEvents } from "../db/timeline-sessions";
+import { apiKeys, captures, visits } from "../db/schema";
+import { stageEvents } from "../db/visits";
 import { hashApiKey } from "../keys";
 import { buildApp } from "../app";
 
@@ -15,8 +15,8 @@ const validPayload = {
 };
 
 async function sessionEvents(db: ReturnType<typeof getTestDb>, sessionId = "session-1"): Promise<TimelineEvent[]> {
-  const [row] = await db.select().from(timelineSessions).where(eq(timelineSessions.sessionId, sessionId));
-  return (row?.events as TimelineEvent[]) ?? [];
+  const [row] = await db.select().from(visits).where(eq(visits.sessionId, sessionId));
+  return (row?.timeline as TimelineEvent[]) ?? [];
 }
 
 describe("POST /v1/timeline", () => {
@@ -219,7 +219,7 @@ describe("POST /v1/events", () => {
     expect(response.json()).toEqual({ sessionId: "session-1", staged: 1 });
     expect(await db.select().from(captures)).toHaveLength(0);
 
-    const [session] = await db.select().from(timelineSessions);
+    const [session] = await db.select().from(visits);
     expect(session.projectId).toBe(project.id);
     // Defaulted to source "server".
     expect(session.pendingEvents).toEqual([{ ...staged.events[0], source: "server" }]);
@@ -250,7 +250,7 @@ describe("POST /v1/sessions", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().sessionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await db.select().from(timelineSessions)).toHaveLength(1);
+    expect(await db.select().from(visits)).toHaveLength(1);
   });
 });
 
@@ -331,5 +331,47 @@ describe("POST /v1/timeline rate limiting", () => {
     const third = await call();
     expect(third.statusCode).toBe(429);
     expect(third.json()).toEqual({ error: expect.any(String) });
+  });
+});
+
+describe("POST /v1/timeline analytics events", () => {
+  beforeEach(async () => {
+    await resetDb(getTestDb());
+  });
+
+  it("mirrors custom capture events into analytics when enabled", async () => {
+    const db = getTestDb();
+    const { project, key } = await createTestProject(db);
+    const app = await buildApp(db, { rateLimitMax: 1000, rateLimitWindow: "1 minute" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/timeline",
+      headers: { "x-tripcord-key": key },
+      payload: {
+        ...validPayload,
+        events: [{ id: "event-1", timestamp: 1, type: "custom", name: "checkout.step" }],
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    const { events } = await import("../db/schema");
+    const rows = await db.select().from(events).where(eq(events.projectId, project.id));
+    expect(rows.map((row) => row.clientId)).toEqual(["event-1"]);
+  });
+
+  it("keeps the old response shape and accepts no visitorKey", async () => {
+    const db = getTestDb();
+    const { project, key } = await createTestProject(db);
+    const app = await buildApp(db, { rateLimitMax: 1000, rateLimitWindow: "1 minute" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/timeline",
+      headers: { "x-tripcord-key": key },
+      payload: validPayload,
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({ id: expect.any(String), sessionId: "session-1", eventCount: 1 });
+    const [visit] = await db.select().from(visits).where(eq(visits.projectId, project.id));
+    expect(visit.captureCount).toBe(1);
+    expect(visit.timeline).toHaveLength(1);
   });
 });

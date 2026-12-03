@@ -22,7 +22,7 @@ services:
     environment:
       DATABASE_URL: postgres://tripcord:tripcord@postgres:5432/tripcord
       PORT: "3000"
-      RETENTION_DAYS: "30"
+      RETENTION_DAYS: "90"
       PUBLIC_URL: http://localhost:3000
     ports:
       - "3000:3000"

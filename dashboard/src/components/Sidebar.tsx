@@ -2,7 +2,18 @@ import type { ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useProjects } from "../queries";
 import type { Me, UserOrg } from "../types";
-import { ActivityIcon, ArrowLeftIcon, FolderIcon, KeyIcon, LogOutIcon, SettingsIcon, UsersIcon } from "./icons";
+import {
+  ActivityIcon,
+  ArrowLeftIcon,
+  BarChartIcon,
+  ClockIcon,
+  FolderIcon,
+  KeyIcon,
+  ListIcon,
+  LogOutIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "./icons";
 import { Button, Wordmark } from "./ui";
 
 const NEW_ORG = "__new__";
@@ -110,7 +121,28 @@ export function Sidebar({
               Projects
             </Link>
             <SectionLabel>{project?.name ?? "Project"}</SectionLabel>
-            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}`} end className={itemClass}>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/analytics`} end className={itemClass}>
+              <BarChartIcon />
+              Analytics
+            </NavLink>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/analytics/pages`} className={itemClass}>
+              <ListIcon />
+              Pages
+            </NavLink>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/analytics/sources`} className={itemClass}>
+              <ActivityIcon />
+              Sources
+            </NavLink>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/analytics/audience`} className={itemClass}>
+              <UsersIcon />
+              Audience
+            </NavLink>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/analytics/sessions`} className={itemClass}>
+              <ClockIcon />
+              Sessions
+            </NavLink>
+            <SectionLabel>Reprosteps</SectionLabel>
+            <NavLink to={`/orgs/${currentOrgId}/projects/${projectId}/timelines`} className={itemClass}>
               <ActivityIcon />
               Timelines
             </NavLink>

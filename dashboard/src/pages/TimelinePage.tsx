@@ -52,7 +52,7 @@ type Row = { at: number; event: TimelineEvent } | { at: number; capture: Session
 export function TimelinePage() {
   const { orgId = "", projectId = "", sessionId = "" } = useParams();
   const query = useSession(orgId, projectId, sessionId);
-  const back = `/orgs/${orgId}/projects/${projectId}`;
+  const back = `/orgs/${orgId}/projects/${projectId}/timelines`;
   const backLink = (
     <Link to={back} className="text-sm text-muted hover:text-fg">
       ← Sessions

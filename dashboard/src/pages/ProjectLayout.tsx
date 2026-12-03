@@ -1,4 +1,4 @@
-import { Link, Outlet, useParams } from "react-router";
+import { Link, Navigate, Outlet, useLocation, useParams } from "react-router";
 import { ChevronRightIcon, FolderIcon } from "../components/icons";
 import { Card, PageHeader } from "../components/ui";
 import { useMe, useProjects } from "../queries";
@@ -12,6 +12,15 @@ export function ProjectNotFound({ orgId }: { orgId: string }) {
       </Link>
     </Card>
   );
+}
+
+export function ProjectHomeRedirect() {
+  const { orgId = "", projectId = "" } = useParams();
+  const { search } = useLocation();
+  const projects = useProjects(orgId);
+  const project = projects.data?.find((p) => p.id === projectId);
+  if (!project) return null;
+  return <Navigate to={{ pathname: project.analyticsEnabled ? "analytics" : "timelines", search }} replace />;
 }
 
 export function ProjectLayout() {

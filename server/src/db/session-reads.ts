@@ -1,7 +1,7 @@
 import { and, arrayOverlaps, asc, eq, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { TimelineEvent } from "@tripcord/js";
 import type { Database } from "./client";
-import { captures, timelineSessions } from "./schema";
+import { captures, visits } from "./schema";
 
 export const RANGES = { "24h": "24 hours", "7d": "7 days", "30d": "30 days" } as const;
 export type Range = keyof typeof RANGES;
@@ -28,6 +28,9 @@ export interface SessionListRow {
   tags: string[];
   eventCount: number;
   captureCount: number;
+  pageviewCount: number;
+  channel: string | null;
+  deviceType: string | null;
 }
 
 export interface SessionPage {
@@ -184,6 +187,9 @@ export async function listSessions(
     url: string | null;
     eventCount: number;
     captureCount: number;
+    pageviewCount: number;
+    channel: string | null;
+    deviceType: string | null;
   }>(sql`
     SELECT
       ${captures.sessionId} AS "sessionId",
@@ -192,15 +198,18 @@ export async function listSessions(
       ${sql`array_agg(DISTINCT ${captures.reasonType})`} AS "reasonTypes",
       ${sql`coalesce(array_agg(DISTINCT t.tag) FILTER (WHERE t.tag IS NOT NULL), '{}'::text[])`} AS "tags",
       ${sql`(array_agg(${captures.meta}->>'url' ORDER BY ${captures.receivedAt} DESC))[1]`} AS "url",
-      ${sql`coalesce(jsonb_array_length(${timelineSessions.events}), 0)::int`} AS "eventCount",
-      ${sql`count(DISTINCT ${captures.id})::int`} AS "captureCount"
+      ${sql`coalesce(jsonb_array_length(${visits.timeline}), 0)::int`} AS "eventCount",
+      ${sql`count(DISTINCT ${captures.id})::int`} AS "captureCount",
+      ${sql`coalesce(max(${visits.pageviewCount}), 0)::int`} AS "pageviewCount",
+      ${sql`max(${visits.channel})`} AS "channel",
+      ${sql`max(${visits.deviceType})`} AS "deviceType"
     FROM ${captures}
-    LEFT JOIN ${timelineSessions}
-      ON ${timelineSessions.projectId} = ${captures.projectId}
-     AND ${timelineSessions.sessionId} = ${captures.sessionId}
+    LEFT JOIN ${visits}
+      ON ${visits.projectId} = ${captures.projectId}
+     AND ${visits.sessionId} = ${captures.sessionId}
     LEFT JOIN LATERAL unnest(${captures.tags}) AS t(tag) ON TRUE
     WHERE ${whereAll(filterConditions(projectId, filters))}
-    GROUP BY ${captures.sessionId}, ${timelineSessions.id}
+    GROUP BY ${captures.sessionId}, ${visits.id}
     ${having}
     ORDER BY max(${captures.receivedAt}) DESC, ${captures.sessionId} DESC
     LIMIT ${page.limit + 1}
@@ -217,6 +226,9 @@ export async function listSessions(
     tags: dedupe(row.tags),
     eventCount: row.eventCount,
     captureCount: row.captureCount,
+    pageviewCount: row.pageviewCount,
+    channel: row.channel,
+    deviceType: row.deviceType,
   }));
   const last = sessions[sessions.length - 1];
   return {
@@ -266,9 +278,9 @@ export async function getSession(db: Database, projectId: string, sessionId: str
     .limit(100);
 
   const [session] = await db
-    .select({ events: timelineSessions.events })
-    .from(timelineSessions)
-    .where(and(eq(timelineSessions.projectId, projectId), eq(timelineSessions.sessionId, sessionId)));
+    .select({ events: visits.timeline })
+    .from(visits)
+    .where(and(eq(visits.projectId, projectId), eq(visits.sessionId, sessionId)));
 
   return {
     session: {
@@ -403,14 +415,14 @@ export async function* exportCaptures(
         sessionId: captures.sessionId,
         reasonType: captures.reasonType,
         reason: captures.reason,
-        events: timelineSessions.events,
+        events: visits.timeline,
         meta: captures.meta,
         tags: captures.tags,
       })
       .from(captures)
       .leftJoin(
-        timelineSessions,
-        and(eq(timelineSessions.projectId, captures.projectId), eq(timelineSessions.sessionId, captures.sessionId))
+        visits,
+        and(eq(visits.projectId, captures.projectId), eq(visits.sessionId, captures.sessionId))
       )
       .where(whereAll(conditions))
       .orderBy(asc(captures.receivedAt), asc(captures.id))

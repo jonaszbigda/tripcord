@@ -1,17 +1,47 @@
-import { lt } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Database } from "./db/client";
-import { captures } from "./db/schema";
-import { pruneTimelineSessions } from "./db/timeline-sessions";
+import { captures, events, pageviews, visits } from "./db/schema";
+import { pruneStagedVisits } from "./db/visits";
 import { deleteStalePasswordResets } from "./db/password-resets";
 import { deleteExpiredSessions } from "./db/sessions";
 import { deleteStaleEmailVerifications } from "./db/email-verifications";
 import { deleteUnverifiedAccounts } from "./email-verification";
 
-export async function cleanupOldCaptures(db: Database, retentionDays: number): Promise<number> {
-  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
-  const deleted = await db.delete(captures).where(lt(captures.receivedAt, cutoff)).returning({ id: captures.id });
-  return deleted.length;
+/**
+ * Deletes each fact table by its own project's retention override, falling back
+ * to the deployment default. Callers must delete pageviews and events before
+ * visits (their foreign keys point at the visit).
+ */
+async function cleanupTable(
+  db: Database,
+  table: typeof pageviews | typeof events | typeof visits | typeof captures,
+  column: "occurredAt" | "lastSeenAt" | "receivedAt",
+  defaultRetentionDays: number
+): Promise<number> {
+  const columnSql = sql.identifier(
+    column === "occurredAt" ? "occurred_at" : column === "lastSeenAt" ? "last_seen_at" : "received_at"
+  );
+  const tableSql = sql.identifier(table === pageviews ? "pageviews" : table === events ? "events" : table === visits ? "visits" : "captures");
+  const result = await db.execute(sql`
+    DELETE FROM ${tableSql} t
+    USING projects p
+    WHERE t.project_id = p.id
+      AND t.${columnSql} < (now() - make_interval(days => coalesce(p.retention_days, ${defaultRetentionDays})))::timestamp
+  `);
+  return result.rowCount ?? 0;
 }
+
+export const cleanupOldPageviews = (db: Database, defaultRetentionDays: number): Promise<number> =>
+  cleanupTable(db, pageviews, "occurredAt", defaultRetentionDays);
+
+export const cleanupOldEvents = (db: Database, defaultRetentionDays: number): Promise<number> =>
+  cleanupTable(db, events, "occurredAt", defaultRetentionDays);
+
+export const cleanupOldVisits = (db: Database, defaultRetentionDays: number): Promise<number> =>
+  cleanupTable(db, visits, "lastSeenAt", defaultRetentionDays);
+
+export const cleanupOldCaptures = (db: Database, defaultRetentionDays: number): Promise<number> =>
+  cleanupTable(db, captures, "receivedAt", defaultRetentionDays);
 
 export async function runCleanup(
   db: Database,
@@ -21,10 +51,13 @@ export async function runCleanup(
 ): Promise<void> {
   // One failing step doesn't stop the others; the failures are thrown together at the end.
   const results = await Promise.allSettled([
+    // Children before the visit: pageviews and events have FKs to visits.
+    cleanupOldPageviews(db, retentionDays),
+    cleanupOldEvents(db, retentionDays),
+    cleanupOldVisits(db, retentionDays),
     cleanupOldCaptures(db, retentionDays),
-    // Sessions older than the staging window go, along with any events still
-    // staged in them. Their captures were already separated out, so they stay.
-    pruneTimelineSessions(db, stagingTtlMs),
+    // Visits that only staged events go after the staging window; captures stay.
+    pruneStagedVisits(db, stagingTtlMs),
     deleteExpiredSessions(db),
     deleteStalePasswordResets(db),
     deleteStaleEmailVerifications(db),

@@ -219,10 +219,10 @@ describe("sessions migration (0008)", () => {
 
       await migrate(db, { migrationsFolder: MIGRATIONS });
 
-      const sessions = await pool.query<{ events: { name: string; source: string }[] }>(`SELECT events FROM timeline_sessions`);
+      const sessions = await pool.query<{ timeline: { name: string; source: string }[] }>(`SELECT timeline FROM visits`);
       expect(sessions.rows).toHaveLength(1);
-      expect(sessions.rows[0].events.map((e) => e.name)).toEqual(["a", "b", "c"]);
-      expect(sessions.rows[0].events.every((e) => e.source === "browser")).toBe(true);
+      expect(sessions.rows[0].timeline.map((e) => e.name)).toEqual(["a", "b", "c"]);
+      expect(sessions.rows[0].timeline.every((e) => e.source === "browser")).toBe(true);
 
       const captures = await pool.query(`SELECT 1 FROM captures`);
       expect(captures.rows).toHaveLength(2);
@@ -237,5 +237,63 @@ describe("sessions migration (0008)", () => {
       const gone = await pool.query<{ t: string | null }>(`SELECT to_regclass('timelines') AS t`);
       expect(gone.rows[0].t).toBeNull();
     }, { timeZone: "Europe/Warsaw" });
+  });
+});
+
+describe("analytics migration (0009)", () => {
+  it("keeps captures and their timeline while backfilling visit analytics fields", async () => {
+    await withFreshDatabase(async (pool) => {
+      const db = drizzle(pool);
+      const before = migrationsBefore(9);
+      try {
+        await migrate(db, { migrationsFolder: before });
+      } finally {
+        rmSync(before, { recursive: true, force: true });
+      }
+      const org = await pool.query<{ id: string }>(`INSERT INTO orgs (name) VALUES ('o') RETURNING id`);
+      const project = await pool.query<{ id: string }>(
+        `INSERT INTO projects (org_id, name) VALUES ($1, 'p') RETURNING id`,
+        [org.rows[0].id]
+      );
+      const pid = project.rows[0].id;
+      await pool.query(
+        `INSERT INTO timeline_sessions (project_id, session_id, events, created_at, updated_at)
+         VALUES ($1, 's', '[{"timestamp":1,"type":"custom","name":"a"}]', '2026-01-01 10:00:00', '2026-01-01 10:05:00')`,
+        [pid]
+      );
+      await pool.query(
+        `INSERT INTO captures (project_id, session_id, reason_type, reason, meta, tags, occurred_at, received_at) VALUES
+          ($1, 's', 'error', '{"type":"error"}', '{"url":"https://shop.example.com/a","userAgent":"ua-a","capturedAt":1}', ARRAY['checkout'], '2026-01-01 10:01:00', '2026-01-01 10:01:00'),
+          ($1, 's', 'manual', '{"type":"manual"}', '{"url":"https://shop.example.com/b","userAgent":"ua-b","capturedAt":2}', ARRAY['checkout','paid'], '2026-01-01 10:02:00', '2026-01-01 10:02:00')`,
+        [pid]
+      );
+
+      await migrate(db, { migrationsFolder: MIGRATIONS });
+
+      const rows = await pool.query<{
+        timeline: { name: string }[];
+        capture_count: number;
+        pageview_count: number;
+        entry_url: string;
+        user_agent: string;
+        tags: string[];
+        started_at: string;
+      }>(`SELECT timeline, capture_count, pageview_count, entry_url, user_agent, tags, to_char(started_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS started_at FROM visits`);
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0].timeline.map((e) => e.name)).toEqual(["a"]);
+      expect(rows.rows[0].capture_count).toBe(2);
+      expect(rows.rows[0].pageview_count).toBe(0);
+      expect(rows.rows[0].entry_url).toBe("https://shop.example.com/a");
+      expect(rows.rows[0].user_agent).toBe("ua-b");
+      expect(rows.rows[0].tags.sort()).toEqual(["checkout", "paid"]);
+      expect(rows.rows[0].started_at).toBe("2026-01-01T10:00:00");
+
+      const captures = await pool.query(`SELECT 1 FROM captures`);
+      expect(captures.rows).toHaveLength(2);
+      const tables = await pool.query<{ t: string | null }>(
+        `SELECT to_regclass('pageviews')::text AS t UNION ALL SELECT to_regclass('events')::text UNION ALL SELECT to_regclass('service_tokens')::text`
+      );
+      expect(tables.rows.every((row) => row.t !== null)).toBe(true);
+    });
   });
 });

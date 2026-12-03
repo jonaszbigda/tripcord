@@ -151,7 +151,21 @@ describe("listProjects", () => {
     const result = await listProjects(db);
 
     expect(result).toEqual([
-      { id: legacy.id, orgId: org.id, name: "legacy", createdAt: legacy.createdAt, activeKeyCount: 0 },
+      {
+        id: legacy.id,
+        orgId: org.id,
+        name: "legacy",
+        externalId: null,
+        timezone: "UTC",
+        retentionDays: 90,
+        analyticsEnabled: true,
+        reprostepsEnabled: true,
+        identityMode: "cookieless",
+        allowedOrigins: [],
+        createdAt: legacy.createdAt,
+        updatedAt: legacy.createdAt,
+        activeKeyCount: 0,
+      },
     ]);
   });
 });

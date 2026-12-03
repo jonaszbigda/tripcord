@@ -28,6 +28,19 @@
   --color-series-rejection: #9278ec;
   --color-series-manual: #1eae64;
   /* Where a session event came from. Neutral (--color-muted) for anything else. */
+  /* Analytics series. Categorical colors are only for named dimensions; every
+     chart also has a table or labels, so identity is never color-only. */
+  --color-series-pageviews: #e8641a;
+  --color-series-visitors: #5ea9ff;
+  --color-series-sessions: #3ddc84;
+  --color-cat-1: #e8641a;
+  --color-cat-2: #5ea9ff;
+  --color-cat-3: #9278ec;
+  --color-cat-4: #3ddc84;
+  --color-cat-5: #f4c95d;
+  --color-cat-6: #ff7a9c;
+  --color-cat-7: #63d3d9;
+  --color-cat-8: #c8a2ff;
   --color-source-browser: #5ea9ff;
   --color-source-server: #b98cff;
 }

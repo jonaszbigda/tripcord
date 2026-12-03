@@ -4,12 +4,25 @@ import type { CaptureOptions } from "./core/types";
 
 export { createTracer };
 export type { CreateTracerConfig } from "./browser/createTracer";
-export type { TimelineEvent, TimelinePayload, TimelineReason, TimelineMeta, CaptureOptions } from "./core/types";
+export type {
+  TimelineEvent,
+  TimelinePayload,
+  TimelineReason,
+  TimelineMeta,
+  CaptureOptions,
+  AnalyticsConfig,
+  ReprostepsConfig,
+  CollectContext,
+  CollectEvent,
+  CollectPageview,
+  CollectPayload,
+} from "./core/types";
+export { sanitizeAnalyticsUrl } from "./analytics/pageview";
 export { redact } from "./core/redact";
 
 let defaultTracer: ReturnType<typeof createTracer> | undefined;
 
-export function init(config: CreateTracerConfig): { dispose: () => void } {
+export function init(config: CreateTracerConfig): { dispose: () => void; flush: () => Promise<void> } {
   if (defaultTracer) {
     console.warn("[tripcord] init() called again — replacing the existing instance.");
     defaultTracer.dispose();
@@ -22,6 +35,9 @@ export function init(config: CreateTracerConfig): { dispose: () => void } {
       if (defaultTracer === instance) {
         defaultTracer = undefined;
       }
+    },
+    flush() {
+      return instance.flush();
     },
   };
 }
@@ -57,4 +73,23 @@ export function clearTags(): void {
     return;
   }
   defaultTracer.clearTags();
+}
+
+/** Records a pageview manually, for routers that prefer explicit calls. */
+export function pageview(url?: string): void {
+  if (!defaultTracer) {
+    console.warn("[tripcord] pageview() called before init().");
+    return;
+  }
+  defaultTracer.pageview(url);
+}
+
+/** Flushes queued analytics; resolves even when analytics is disabled. */
+export function flush(): Promise<void> {
+  return defaultTracer?.flush() ?? Promise.resolve();
+}
+
+/** The session id analytics and captures share, or an empty string before init(). */
+export function getSessionId(): string {
+  return defaultTracer?.getSessionId() ?? "";
 }

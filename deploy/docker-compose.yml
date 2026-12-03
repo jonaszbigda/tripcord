@@ -22,15 +22,19 @@ services:
         max-file: "5"
 
   server:
-    image: ghcr.io/jonaszbigda/tripcord:${TRIPCORD_VERSION:-0.4}
+    image: ghcr.io/jonaszbigda/tripcord:${TRIPCORD_VERSION:-0.5}
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://tripcord:${POSTGRES_PASSWORD}@postgres:5432/tripcord
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env}
       SIGNUP: ${SIGNUP:-invite-only}
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+      ANALYTICS_RATE_LIMIT_MAX: ${ANALYTICS_RATE_LIMIT_MAX:-600}
+      SERVICE_RATE_LIMIT_MAX: ${SERVICE_RATE_LIMIT_MAX:-600}
+      VISITOR_HASH_SECRET: ${VISITOR_HASH_SECRET:-}
+      GEO_COUNTRY_HEADER: ${GEO_COUNTRY_HEADER:-cf-ipcountry}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       SMTP_URL: ${SMTP_URL:-}

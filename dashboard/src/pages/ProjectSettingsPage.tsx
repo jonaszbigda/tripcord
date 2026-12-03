@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { DownloadIcon, TrashIcon } from "../components/icons";
-import { Card, CardTitle, ErrorText, TypeToConfirm } from "../components/ui";
+import { Button, Card, CardTitle, ErrorText, TextField, TypeToConfirm } from "../components/ui";
 import { queryKeys, useOrgRole, useProjects } from "../queries";
 import type { Project } from "../types";
 
@@ -42,6 +43,7 @@ export function ProjectSettingsPage() {
           Export timelines
         </a>
       </Card>
+      <AnalyticsSettingsCard orgId={orgId} project={project} />
       <Card className="space-y-3">
         <CardTitle className="text-danger" icon={<TrashIcon />}>
           Delete project
@@ -66,5 +68,79 @@ export function ProjectSettingsPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+
+function AnalyticsSettingsCard({ orgId, project }: { orgId: string; project: Project }) {
+  const queryClient = useQueryClient();
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(project.analyticsEnabled ?? true);
+  const [reprostepsEnabled, setReprostepsEnabled] = useState(project.reprostepsEnabled ?? true);
+  const [timezone, setTimezone] = useState(project.timezone ?? "UTC");
+  const [retentionDays, setRetentionDays] = useState(String(project.retentionDays ?? 90));
+  const [identityMode, setIdentityMode] = useState(project.identityMode ?? "cookieless");
+  const [origins, setOrigins] = useState((project.allowedOrigins ?? []).join("\n"));
+
+  const save = useMutation({
+    mutationFn: () =>
+      api("PATCH", `/api/orgs/${orgId}/projects/${project.id}`, {
+        analyticsEnabled,
+        reprostepsEnabled,
+        timezone,
+        retentionDays: Number(retentionDays),
+        identityMode,
+        allowedOrigins: origins
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.projects(orgId) }),
+  });
+
+  return (
+    <Card className="space-y-4">
+      <CardTitle icon={<DownloadIcon />}>Analytics & retention</CardTitle>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={analyticsEnabled} onChange={(event) => setAnalyticsEnabled(event.target.checked)} />
+          Collect analytics (pageviews, events)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={reprostepsEnabled} onChange={(event) => setReprostepsEnabled(event.target.checked)} />
+          Collect reprosteps (timelines)
+        </label>
+        <TextField label="Time zone (IANA)" value={timezone} onChange={setTimezone} placeholder="Europe/Warsaw" />
+        <TextField
+          label="Retention (days, 1–730)"
+          value={retentionDays}
+          onChange={setRetentionDays}
+          inputMode="numeric"
+        />
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium text-muted">Visitor identity</span>
+          <select
+            className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-fg"
+            value={identityMode}
+            onChange={(event) => setIdentityMode(event.target.value as "cookieless" | "persistent")}
+          >
+            <option value="cookieless">Cookieless (daily uniques)</option>
+            <option value="persistent">Persistent (needs consent)</option>
+          </select>
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="mb-1.5 block font-medium text-muted">Allowed ingest origins (one per line)</span>
+          <textarea
+            className="min-h-20 w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-sm text-fg outline-none focus:border-accent"
+            value={origins}
+            onChange={(event) => setOrigins(event.target.value)}
+            placeholder="https://shop.example.com"
+          />
+        </label>
+      </div>
+      <Button onClick={() => save.mutate()} disabled={save.isPending}>
+        Save settings
+      </Button>
+      <ErrorText error={save.error} />
+    </Card>
   );
 }

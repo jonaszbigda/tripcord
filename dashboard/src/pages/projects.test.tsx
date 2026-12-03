@@ -5,8 +5,22 @@ import { ME, ORG_ID } from "../test/fixtures";
 import { mockApi, renderApp, type MockHandler } from "../test/utils";
 import type { ApiKey, Project } from "../types";
 
-const PROJECT: Project = { id: "proj-1", orgId: ORG_ID, name: "web", createdAt: "2026-09-01T00:00:00.000Z", activeKeyCount: 1 };
-const KEY: ApiKey = { id: "key-1", projectId: "proj-1", prefix: "tpk_AbCdEfGh", createdAt: "2026-09-01T00:00:00.000Z", revokedAt: null };
+const PROJECT: Project = {
+  id: "proj-1",
+  orgId: ORG_ID,
+  name: "web",
+  externalId: null,
+  timezone: "UTC",
+  retentionDays: 90,
+  analyticsEnabled: false,
+  reprostepsEnabled: true,
+  identityMode: "cookieless",
+  allowedOrigins: [],
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+  activeKeyCount: 1,
+};
+const KEY: ApiKey = { id: "key-1", projectId: "proj-1", prefix: "tpk_AbCdEfGh", name: null, createdAt: "2026-09-01T00:00:00.000Z", revokedAt: null };
 
 function handlers(extra: Record<string, MockHandler> = {}): Record<string, MockHandler> {
   return {
@@ -117,7 +131,7 @@ describe("project page", () => {
     renderApp(`/orgs/${ORG_ID}/projects/proj-1`);
 
     expect(await screen.findByRole("heading", { name: "web" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Timelines" })).toHaveAttribute("aria-current", "page");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Timelines" })).toHaveAttribute("aria-current", "page"));
 
     await user.click(screen.getByRole("link", { name: "Keys" }));
     await waitFor(() => expect(location()).toHaveTextContent(`/orgs/${ORG_ID}/projects/proj-1/keys`));

@@ -5,16 +5,22 @@ import {
   apiKeys,
   captures,
   emailVerifications,
+  events,
   invites,
   memberships,
   orgs,
+  pageviews,
   passwordResets,
   projects,
+  serviceTokens,
   sessions,
-  timelineSessions,
+  visits,
   users,
+  type AnalyticsEvent,
   type Org,
+  type Pageview,
   type User,
+  type Visit,
 } from "../src/db/schema";
 import { createProject, type CreatedProject } from "../src/db/projects";
 import { createOrg } from "../src/db/orgs";
@@ -33,8 +39,11 @@ export function getTestDb(): Database {
 
 // Deletes in foreign-key order: children before the rows they reference.
 export async function resetDb(db: Database): Promise<void> {
+  await db.delete(pageviews);
+  await db.delete(events);
   await db.delete(captures);
-  await db.delete(timelineSessions);
+  await db.delete(visits);
+  await db.delete(serviceTokens);
   await db.delete(apiKeys);
   await db.delete(projects);
   await db.delete(invites);
@@ -117,11 +126,11 @@ export async function insertTestCapture(db: Database, projectId: string, options
   const reason = options.reason ?? { type: "error", name: "TypeError", message: "boom" };
   const events = options.events ?? [{ timestamp: 1, type: "custom", name: "step" }];
   await db
-    .insert(timelineSessions)
-    .values({ projectId, sessionId, events })
+    .insert(visits)
+    .values({ projectId, sessionId, timeline: events })
     .onConflictDoUpdate({
-      target: [timelineSessions.projectId, timelineSessions.sessionId],
-      set: { events },
+      target: [visits.projectId, visits.sessionId],
+      set: { timeline: events },
     });
   const timestamp = options.receivedAt === undefined ? sql`now()` : sql`${options.receivedAt}::timestamp`;
   const [row] = await db
@@ -143,4 +152,164 @@ export async function insertTestCapture(db: Database, projectId: string, options
 /** UTC wall-clock text for `ms` milliseconds ago, millisecond precision: "2026-09-23 10:15:02.123". */
 export function pgTimestampAgo(ms: number): string {
   return new Date(Date.now() - ms).toISOString().replace("T", " ").replace("Z", "");
+}
+
+
+export interface TestVisitOptions {
+  sessionId?: string;
+  visitorKey?: string | null;
+  startedAt?: Date;
+  lastSeenAt?: Date;
+  entryPath?: string | null;
+  exitPath?: string | null;
+  entryUrl?: string | null;
+  pageviewCount?: number;
+  customEventCount?: number;
+  captureCount?: number;
+  durationMs?: number | null;
+  channel?: string | null;
+  source?: string | null;
+  medium?: string | null;
+  campaign?: string | null;
+  referrer?: string | null;
+  referrerHost?: string | null;
+  deviceType?: string | null;
+  browser?: string | null;
+  os?: string | null;
+  country?: string | null;
+  language?: string | null;
+  isBot?: boolean;
+  tags?: string[];
+  timeline?: unknown[];
+}
+
+export async function insertTestVisit(
+  db: Database,
+  projectId: string,
+  options: TestVisitOptions = {}
+): Promise<Visit> {
+  const [row] = await db
+    .insert(visits)
+    .values({
+      projectId,
+      sessionId: options.sessionId ?? "session-1",
+      visitorKey: options.visitorKey ?? null,
+      ...(options.startedAt ? { startedAt: options.startedAt } : {}),
+      ...(options.lastSeenAt ? { lastSeenAt: options.lastSeenAt } : {}),
+      entryPath: options.entryPath ?? null,
+      exitPath: options.exitPath ?? null,
+      entryUrl: options.entryUrl ?? null,
+      pageviewCount: options.pageviewCount ?? 0,
+      customEventCount: options.customEventCount ?? 0,
+      captureCount: options.captureCount ?? 0,
+      durationMs: options.durationMs ?? null,
+      channel: options.channel ?? null,
+      source: options.source ?? null,
+      medium: options.medium ?? null,
+      campaign: options.campaign ?? null,
+      referrer: options.referrer ?? null,
+      referrerHost: options.referrerHost ?? null,
+      deviceType: options.deviceType ?? null,
+      browser: options.browser ?? null,
+      os: options.os ?? null,
+      country: options.country ?? null,
+      language: options.language ?? null,
+      isBot: options.isBot ?? false,
+      tags: options.tags ?? [],
+      timeline: options.timeline ?? [],
+    })
+    .returning();
+  return row;
+}
+
+export interface TestPageviewOptions {
+  clientId?: string;
+  sessionId?: string;
+  visitorKey?: string | null;
+  path?: string;
+  url?: string;
+  title?: string | null;
+  referrer?: string | null;
+  referrerHost?: string | null;
+  channel?: string | null;
+  source?: string | null;
+  occurredAt?: Date;
+  durationMs?: number | null;
+  deviceType?: string | null;
+  browser?: string | null;
+  os?: string | null;
+  country?: string | null;
+  language?: string | null;
+  isBot?: boolean;
+}
+
+export async function insertTestPageview(
+  db: Database,
+  projectId: string,
+  visitId: string,
+  options: TestPageviewOptions = {}
+): Promise<Pageview> {
+  rowSeq += 1;
+  const [row] = await db
+    .insert(pageviews)
+    .values({
+      projectId,
+      visitId,
+      sessionId: options.sessionId ?? "session-1",
+      clientId: options.clientId ?? `pv-${rowSeq}`,
+      visitorKey: options.visitorKey ?? null,
+      path: options.path ?? "/",
+      url: options.url ?? "https://example.com/",
+      title: options.title ?? null,
+      referrer: options.referrer ?? null,
+      referrerHost: options.referrerHost ?? null,
+      channel: options.channel ?? null,
+      source: options.source ?? null,
+      occurredAt: options.occurredAt ?? new Date(),
+      durationMs: options.durationMs ?? null,
+      deviceType: options.deviceType ?? null,
+      browser: options.browser ?? null,
+      os: options.os ?? null,
+      country: options.country ?? null,
+      language: options.language ?? null,
+      isBot: options.isBot ?? false,
+    })
+    .returning();
+  return row;
+}
+
+export interface TestEventOptions {
+  clientId?: string;
+  sessionId?: string;
+  name?: string;
+  occurredAt?: Date;
+  type?: string;
+  data?: Record<string, unknown>;
+  source?: string | null;
+  tags?: string[];
+}
+
+export async function insertTestEvent(
+  db: Database,
+  projectId: string,
+  visitId: string,
+  options: TestEventOptions = {}
+): Promise<AnalyticsEvent> {
+  rowSeq += 1;
+  const [row] = await db
+    .insert(events)
+    .values({
+      projectId,
+      visitId,
+      sessionId: options.sessionId ?? "session-1",
+      clientId: options.clientId ?? `ev-${rowSeq}`,
+      name: options.name ?? "event",
+      occurredAt: options.occurredAt ?? new Date(),
+      type: options.type ?? "custom",
+      data: options.data ?? {},
+      source: options.source ?? null,
+      tags: options.tags ?? [],
+    })
+    .returning();
+  return row;
 }

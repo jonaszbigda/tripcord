@@ -152,9 +152,11 @@ docker compose exec -T postgres pg_dump -U tripcord -Fc tripcord > tripcord-$(da
 docker compose exec -T postgres pg_restore -U tripcord -d tripcord --clean --if-exists < tripcord-2026-09-24.dump
 ```
 
-The retention job already deletes timelines older than `RETENTION_DAYS` (default
-30), so a backup holds at most that window of timelines, plus accounts, orgs,
-projects and keys.
+The retention job already deletes visits, pageviews, events and captures older
+than each project's retention (default `RETENTION_DAYS=90`), so a backup holds at
+most that window of analytics and timeline data, plus accounts, orgs, projects
+and keys. Set `VISITOR_HASH_SECRET` to enable cookieless daily unique visitors;
+without it, uniques fall back to sessions.
 
 ### Off-site backups
 
