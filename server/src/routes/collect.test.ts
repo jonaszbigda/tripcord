@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { createTestProject, getTestDb, resetDb } from "../../test/db";
 import { buildTestApp, call, TEST_ORIGIN } from "../../test/http";
 import { events, pageviews, projects, visits, type Project } from "../db/schema";
