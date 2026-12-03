@@ -29,6 +29,13 @@ export interface AppOptions {
   rateLimitWindow?: string;
   /** Ingest requests with an unknown or revoked key allowed per IP per minute. Default 30. */
   invalidKeyLimitMax?: number;
+  /** Collect requests per project per window. Default 600. */
+  analyticsRateLimitMax?: number;
+  analyticsRateLimitWindow?: string;
+  /** HMAC secret for cookieless visitor keys. Empty disables them. */
+  visitorHashSecret?: string;
+  /** Trusted proxy header carrying the country. Default cf-ipcountry. */
+  geoCountryHeader?: string;
   bodyLimit?: number;
   logLevel?: string;
   /** Where logs go. Default stdout; tests pass a stream to read them. */
@@ -166,6 +173,10 @@ export async function buildApp(db: Database, options: AppOptions = {}): Promise<
         rateLimitMax: options.rateLimitMax ?? 100,
         rateLimitWindow: options.rateLimitWindow ?? "1 minute",
         invalidKeyLimitMax: options.invalidKeyLimitMax ?? 30,
+        analyticsRateLimitMax: options.analyticsRateLimitMax,
+        analyticsRateLimitWindow: options.analyticsRateLimitWindow,
+        visitorHashSecret: options.visitorHashSecret,
+        geoCountryHeader: options.geoCountryHeader,
       });
     },
     { prefix: "/v1" }
