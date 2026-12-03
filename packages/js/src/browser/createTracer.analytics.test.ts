@@ -35,11 +35,7 @@ describe("browser createTracer analytics mode", () => {
     tracers.forEach((tracer) => tracer.dispose());
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    try {
-      delete (navigator as Navigator & { doNotTrack?: string }).doNotTrack;
-    } catch {
-      // ignore
-    }
+    Object.defineProperty(navigator, "doNotTrack", { configurable: true, get: () => "0" });
   });
 
   const base = {
