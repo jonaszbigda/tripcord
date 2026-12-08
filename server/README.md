@@ -1,9 +1,10 @@
 # @tripcord/server
 
 The ingest API for Tripcord. It receives the timelines that `@tripcord/js` (the browser
-client) sends when something goes wrong, validates them, and stores them in Postgres
-behind a per-project API key. It also serves the dashboard (`dashboard/` in this
-repo), where people sign up, create projects and manage API keys.
+client) sends when something goes wrong, and the analytics batches it sends when a
+project opts in. It validates them and stores them in Postgres behind a per-project
+API key. It also serves the dashboard (`dashboard/` in this repo), where people sign
+up, create projects, manage API keys and read timelines and analytics reports.
 
 ## Running it
 
@@ -26,7 +27,7 @@ Check it's alive:
 
 ```bash
 curl http://localhost:3000/health
-# {"status":"ok","version":"0.4.0"}
+# {"status":"ok","version":"0.5.0"}
 ```
 
 Tear it down (including the Postgres volume) with:
@@ -194,7 +195,7 @@ events are baked by the next capture and pruned after `STAGING_TTL` if none come
 `POST /v1/sessions` — mints a session id: `201 { sessionId }`. Useful for a
 backend that wants to create the id and hand it to the browser.
 
-The three ingest routes authenticate with `X-Tripcord-Key` or
+The ingest routes authenticate with `X-Tripcord-Key` or
 `Authorization: Bearer`, and share one per-IP invalid-key limit.
 
 `GET /health` — liveness check, always `200 { status: "ok", version }`, where
@@ -209,6 +210,15 @@ The session viewer reads through `GET /api/orgs/:orgId/projects/:projectId/timel
 `…/timelines/tags` and `…/timelines/:sessionId` (the session's merged timeline and
 its capture markers). Any member of the org can call them. See
 `docs/superpowers/specs/2026-10-09-tripcord-sessions-design.md`.
+
+The analytics reports read through `GET /api/orgs/:orgId/projects/:projectId/analytics/overview`,
+`…/analytics/timeseries`, `…/analytics/pages`, `…/analytics/sources`,
+`…/analytics/audience`, `…/analytics/events`, `…/analytics/realtime` and
+`…/analytics/sessions` (plus `…/sessions/:sessionId` for one session's pageviews,
+events, captures and timeline). Shared filters are `range`, `tz`, `bots`, `path`,
+`channel`, `source`, `country`, `device`, `browser`, `os` and `event`. The same
+prefix with `/export?format=csv&report=…` downloads a report. See
+[`docs/analytics.md`](../docs/analytics.md).
 
 Hosted-beta additions (see `docs/superpowers/specs/2026-09-24-tripcord-hosted-beta-design.md`):
 

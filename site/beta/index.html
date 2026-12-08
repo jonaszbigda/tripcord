@@ -51,7 +51,7 @@
       <h2 id="backups">Your data is backed up</h2>
       <p>
         Every night, encrypted, to storage separate from the server, kept for 14 days. Restores are tested. Timelines
-        are kept for 30 days.
+        and analytics are kept for 90 days by default.
       </p>
 
       <h2 id="deploys">Deploys never remove data</h2>
@@ -65,15 +65,15 @@
 
       <h2 id="leave">You can leave at any time</h2>
       <p>
-        Export a project's timelines as NDJSON, and delete projects, organizations or your account from the dashboard.
-        Deleted data is gone from the database immediately, and from backups within 14 days. Tripcord is open source,
-        and the hosted version runs the same image
+        Export timelines as NDJSON and analytics reports as CSV, and delete projects, organizations or your account
+        from the dashboard. Deleted data is gone from the database immediately, and from backups within 14 days.
+        Tripcord is open source, and the hosted version runs the same image
         <a href="https://github.com/jonaszbigda/tripcord/blob/main/docs/self-hosting.md">you can self-host</a>.
       </p>
 
       <h2 id="api">The API stays stable</h2>
       <p>
-        <code class="font-mono text-sm text-fg">/v1/timeline</code> and <code class="font-mono text-sm text-fg">@tripcord/js</code>
+        <code class="font-mono text-sm text-fg">/v1/timeline</code>, <code class="font-mono text-sm text-fg">/v1/collect</code> and <code class="font-mono text-sm text-fg">@tripcord/js</code>
         0.x stay backward compatible. A breaking change would get a new endpoint version, and the old one keeps working
         for at least 6 months.
       </p>

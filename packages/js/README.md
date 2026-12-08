@@ -17,6 +17,10 @@ steps in the tab and sends nothing until a moment you care about happens:
 No noise, only signal: small payloads, and much easier to keep anonymized than a
 tool that records everything by default, because you write every event.
 
+The same client can also record opt-in, privacy-first analytics — pageviews,
+visitors, sessions, sources, devices, countries and custom events. It is off by
+default; see [Analytics](#analytics-opt-in) below.
+
 ## Status
 
 This project is early and the idea itself is still being validated. Here's what
@@ -27,13 +31,16 @@ exists right now versus what's planned:
   adapter (DOM error hooks, `data-trace` click capture, `sessionStorage`-backed
   persistence that can be switched off, `fetch`-based delivery), a thin React `ErrorBoundary` adapter, and
   a Node client at `@tripcord/js/node`. TypeScript types, dual ESM/CJS build.
-- A self-hostable server: the ingest API that receives captures and staged
-  events, bakes each session's timeline, and a dashboard for browsing them,
-  filtering by tag and managing projects and API keys. It ships as a Docker
-  image for amd64 and arm64.
+- An opt-in analytics mode in the browser client: pageviews, visitors, sessions,
+  sources, devices, countries and custom events, cookieless by default and
+  honoring Do Not Track and Global Privacy Control.
+- A self-hostable server: the ingest API that receives captures, staged events
+  and analytics batches, bakes each session's timeline, and a dashboard for
+  browsing timelines, filtering by tag, reading analytics reports (overview,
+  pages, sources, audience, events, sessions, realtime) and managing projects and
+  API keys. It ships as a Docker image for amd64 and arm64.
 
 **Not built yet:**
-- A hosted SaaS option. For now you run your own server.
 - Clients for platforms other than the browser and Node. Python, .NET, Go and
   anything else talk to the same REST API with `curl`-able HTTP.
 
@@ -49,7 +56,8 @@ npm i @tripcord/js
 ```
 
 You need a Tripcord server to send timelines to. See
-[Self-hosting](https://github.com/jonaszbigda/tripcord/blob/main/docs/self-hosting.md).
+[Self-hosting](https://github.com/jonaszbigda/tripcord/blob/main/docs/self-hosting.md),
+or use the hosted beta at [app.tripcord.dev](https://app.tripcord.dev).
 
 ## Quick start
 
@@ -89,7 +97,9 @@ import { ErrorBoundary } from "@tripcord/js/react";
 
 The same client can also record privacy-first analytics: pageviews, sessions,
 visitors, sources, devices and custom events. It is **off by default**, so
-existing integrations keep sending only reprosteps.
+existing integrations keep sending only reprosteps. It needs a Tripcord server
+**0.5.0** or later, with analytics enabled for the project (on by default for new
+projects).
 
 ```ts
 import { init, track, capture, pageview, flush, getSessionId } from "@tripcord/js";
@@ -239,6 +249,7 @@ server version each client feature needs:
 
 | @tripcord/js | Needs server |
 | --- | --- |
+| 0.5.x, analytics mode | 0.5.0 or later |
 | 0.4.x, `persist: false` | no server requirement of its own |
 | 0.3.x and later, with the Node client or `id`/`source` | 0.4.0 or later |
 | 0.2.x, with tags | 0.1.0 or later |
