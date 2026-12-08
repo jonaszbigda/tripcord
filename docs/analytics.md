@@ -53,7 +53,7 @@ Cookieless by default:
   returns on three days as three uniques. The API and dashboard say so in
   `meta.uniqueVisitorsAreDaily`.
 
-`identityMode: 'persistent'` lets a client send a random visitor id from
+`visitorIdentity: 'persistent'` lets a client send a random visitor id from
 `localStorage`, but only after the host app has consent. The SDK does not decide
 consent for you.
 

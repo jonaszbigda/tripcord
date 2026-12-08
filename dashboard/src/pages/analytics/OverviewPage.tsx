@@ -98,7 +98,7 @@ export function OverviewPage() {
 
           {overview.data.meta.uniqueVisitorsAreDaily && (
             <p className="rounded-lg border border-border/70 bg-raised/40 px-3 py-2 text-xs text-muted">
-              Unikalni odwiedzający są liczeni dziennie (tryb bez cookies).
+              Unique visitors are counted daily (cookieless mode).
             </p>
           )}
 
@@ -192,7 +192,7 @@ export function OverviewPage() {
 
       {overview.data && totals && totals.pageviews === 0 && (
         <AnalyticsEmptyState title="No pageviews yet">
-          Add `analytics: true` to your `@tripcord/js` config and reload the site.
+          Add `analytics: &#123; enabled: true &#125;` to your `@tripcord/js` config and reload the site.
         </AnalyticsEmptyState>
       )}
     </div>

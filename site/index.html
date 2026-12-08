@@ -6,7 +6,7 @@
     <title>Tripcord: no noise, pure signal</title>
     <meta
       name="description"
-      content="Tripcord records the moments you choose in your web app — in the browser and on your server — and joins them into the one timeline that led to an error, a signup or a checkout."
+      content="Tripcord records the moments you choose in your web app — in the browser and on your server — and joins them into the one timeline that led to an error, a signup or a checkout. Opt-in, cookieless analytics adds pageviews, visitors and sources."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/main.css" />
@@ -29,6 +29,7 @@
       <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
         <a class="hover:text-fg" href="#features">Features</a>
         <a class="hover:text-fg" href="#how">How it works</a>
+        <a class="hover:text-fg" href="#analytics">Analytics</a>
         <a class="hover:text-fg" href="https://github.com/jonaszbigda/tripcord/blob/main/docs/self-hosting.md">Self-host</a>
         <a class="hover:text-fg" href="https://github.com/jonaszbigda/tripcord">GitHub</a>
         <a
@@ -53,7 +54,10 @@
             You choose what goes on the timeline — a click, a signup step, an API call — in the browser and on your
             server. When something breaks, or a moment you care about happens, Tripcord sends the steps that led there.
           </p>
-          <p class="mt-4 max-w-xl text-lg leading-relaxed text-fg">Why did this break? How did people get here? One timeline answers both.</p>
+          <p class="mt-4 max-w-xl text-lg leading-relaxed text-fg">
+            Why did this break? How did people get here? One timeline answers both. Opt in to analytics and it also
+            tells you how many, and from where.
+          </p>
           <div class="mt-8 flex flex-wrap gap-3">
             <a
               class="rounded-lg bg-cord px-4 py-2.5 font-semibold text-accent-fg shadow-[0_0_0_1px_rgb(255_150_60/0.28),0_6px_18px_-8px_rgb(255_106_26/0.5)] hover:brightness-110"
@@ -123,9 +127,10 @@
       <section id="features" class="mx-auto max-w-5xl px-4 pb-24">
         <h2 class="text-3xl font-semibold tracking-tight">What you get</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-          A small client, a server you own, and a dashboard built around one question: what led here?
+          A small client, a server you own, and a dashboard built around two questions: what led here, and how many
+          came?
         </p>
-        <div class="mt-8 grid gap-4 [&>*]:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-8 grid gap-4 [&>*]:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
           <div class="panel rounded-2xl p-5">
             <span class="grid size-9 place-items-center rounded-lg bg-accent/10 text-accent">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">
@@ -175,6 +180,34 @@
             <h3 class="mt-4 font-medium">Ranked reasons</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-muted">
               The dashboard counts each moment over time and ranks the ones that come up most.
+            </p>
+          </div>
+
+          <div class="panel rounded-2xl p-5">
+            <span class="grid size-9 place-items-center rounded-lg bg-accent/10 text-accent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">
+                <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+                <path d="m7 15 4-4 3 3 5-6" />
+              </svg>
+            </span>
+            <h3 class="mt-4 font-medium">Privacy-first analytics</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-muted">
+              Pageviews, visitors, sessions, sources, devices and countries — cookieless by default, and off until you
+              opt in.
+            </p>
+          </div>
+
+          <div class="panel rounded-2xl p-5">
+            <span class="grid size-9 place-items-center rounded-lg bg-accent/10 text-accent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M3 9h18M9 21V9" />
+              </svg>
+            </span>
+            <h3 class="mt-4 font-medium">Every report, filtered</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-muted">
+              Pages, sources, audience, events and sessions over 24 hours to 90 days, with bot filtering and CSV
+              export.
             </p>
           </div>
 
@@ -286,6 +319,68 @@ capture("checkout.completed");</code></pre>
         </figure>
       </section>
 
+      <section id="analytics" class="mx-auto max-w-5xl px-4 pb-24">
+        <h2 class="text-3xl font-semibold tracking-tight">Analytics, if you want it</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
+          The same client can count pageviews and visitors, show which pages and sources bring people in, and break
+          down devices and countries. It is off until you opt in, and cookieless by default.
+        </p>
+        <div class="mt-8 grid gap-8 [&>*]:min-w-0 lg:grid-cols-[1fr_1.15fr] lg:items-start">
+          <div class="space-y-5">
+            <dl class="space-y-4 text-sm leading-relaxed">
+              <div>
+                <dt class="font-medium">Pageviews and visitors</dt>
+                <dd class="mt-1 text-muted">
+                  Pageviews are counted on load and on SPA navigation. Visitors are daily and cookieless: the server
+                  derives a non-reversible key instead of storing an id.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-medium">Pages, sources, audience</dt>
+                <dd class="mt-1 text-muted">
+                  Entry and exit pages, bounce rate, UTM and referrer sources, plus devices, browsers, operating
+                  systems, languages and countries.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-medium">Custom events</dt>
+                <dd class="mt-1 text-muted">
+                  <code class="font-mono text-xs text-fg">track()</code> feeds both lenses: a step on the timeline, and
+                  a counted event in the reports.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-medium">Bots and Do Not Track</dt>
+                <dd class="mt-1 text-muted">
+                  Bot traffic is flagged and excluded by default. Do Not Track and Global Privacy Control turn
+                  analytics off while error capture keeps working.
+                </dd>
+              </div>
+            </dl>
+            <pre class="panel overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed text-fg"><code>init({
+  endpoint: "https://app.tripcord.dev/v1/timeline",
+  apiKey: "tpk_…",
+  analytics: { enabled: true },
+});</code></pre>
+            <a
+              class="inline-block text-sm text-accent underline underline-offset-4"
+              href="https://github.com/jonaszbigda/tripcord/blob/main/docs/analytics.md"
+              >How analytics works</a
+            >
+          </div>
+          <figure class="panel overflow-hidden rounded-2xl p-2">
+            <img
+              src="../docs/analytics.png"
+              width="2560"
+              height="2360"
+              loading="lazy"
+              class="h-auto w-full rounded-xl"
+              alt="The Tripcord analytics overview: pageviews over the last 7 days, total visitors and sessions, top pages and top sources"
+            />
+          </figure>
+        </div>
+      </section>
+
       <section id="safe" class="mx-auto max-w-5xl px-4 pb-24">
         <h2 class="text-3xl font-semibold tracking-tight">Safe to run in production</h2>
         <dl class="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
@@ -320,7 +415,10 @@ capture("checkout.completed");</code></pre>
               </svg>
               You choose what's recorded
             </dt>
-            <dd class="mt-2 leading-relaxed text-muted">Apart from errors, nothing goes on the timeline unless your code puts it there.</dd>
+            <dd class="mt-2 leading-relaxed text-muted">
+              Apart from errors, nothing goes on the timeline unless your code puts it there. Analytics pageviews are
+              opt-in.
+            </dd>
           </div>
           <div>
             <dt class="flex items-center gap-2 font-medium">
@@ -347,6 +445,33 @@ capture("checkout.completed");</code></pre>
               in <code class="font-mono text-sm text-fg">sessionStorage</code> (or memory) across page loads.
             </dd>
           </div>
+          <div>
+            <dt class="flex items-center gap-2 font-medium">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 text-muted">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M8 12h8M12 8v8" />
+              </svg>
+              Cookieless by default
+            </dt>
+            <dd class="mt-2 leading-relaxed text-muted">
+              Analytics derives a non-reversible daily visitor key from IP and user agent, used in memory. No cookie,
+              no stored IP.
+            </dd>
+          </div>
+          <div>
+            <dt class="flex items-center gap-2 font-medium">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 text-muted">
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <circle cx="12" cy="5" r="2" />
+                <path d="M12 7v4M8 16h.01M16 16h.01" />
+              </svg>
+              Bots don't skew the numbers
+            </dt>
+            <dd class="mt-2 leading-relaxed text-muted">
+              Bot traffic is flagged server-side and left out of reports by default. You can include it when you need
+              to.
+            </dd>
+          </div>
         </dl>
       </section>
 
@@ -354,7 +479,7 @@ capture("checkout.completed");</code></pre>
         <h2 class="text-3xl font-semibold tracking-tight">Open source, and easy to leave</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
           Tripcord is MIT licensed. Run the same image on your own server, or use the hosted beta. Either way, you can
-          export any project as NDJSON or delete it whenever you like.
+          export timelines as NDJSON and reports as CSV, or delete everything whenever you like.
         </p>
         <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2">
           <a class="text-accent underline underline-offset-4" href="https://github.com/jonaszbigda/tripcord/blob/main/docs/self-hosting.md"

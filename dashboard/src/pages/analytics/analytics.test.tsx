@@ -163,7 +163,7 @@ describe("analytics dashboard", () => {
     renderApp(`/orgs/${ORG_ID}/projects/proj-1/analytics`);
 
     expect(await screen.findByText("120")).toBeInTheDocument();
-    expect(screen.getByText(/Unikalni odwiedzający są liczeni dziennie/)).toBeInTheDocument();
+    expect(screen.getByText(/Unique visitors are counted daily/)).toBeInTheDocument();
     expect(screen.getByText("/pricing")).toBeInTheDocument();
     expect(screen.getByText("cta_click")).toBeInTheDocument();
 

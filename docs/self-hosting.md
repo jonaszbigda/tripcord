@@ -29,7 +29,7 @@ Then start it and check it's alive:
 ```bash
 docker compose up -d
 curl -s localhost:3000/health
-# {"status":"ok","version":"0.4.0"}
+# {"status":"ok","version":"0.5.0"}
 ```
 
 The server listens on `127.0.0.1:3000` only. Set up [HTTPS](#https) to reach it
@@ -128,9 +128,15 @@ every signup or checkout on a busy app, estimate your peak per minute and raise
 the window. Both are described in
 [`server/README.md` → Environment variables](../server/README.md#environment-variables).
 
+Analytics has its own, higher limit: `ANALYTICS_RATE_LIMIT_MAX` collect requests
+per project per minute (default 600), with `ANALYTICS_RATE_LIMIT_WINDOW`. The
+service API is limited per token by `SERVICE_RATE_LIMIT_MAX` (default 600). Set
+`VISITOR_HASH_SECRET` to enable cookieless daily unique visitors; without it,
+uniques fall back to sessions. See [Analytics](analytics.md).
+
 ## Upgrading
 
-`TRIPCORD_VERSION` pins a minor version (`0.4`), so pulling picks up patch releases
+`TRIPCORD_VERSION` pins a minor version (`0.5`), so pulling picks up patch releases
 and nothing more:
 
 ```bash
@@ -238,7 +244,7 @@ init({
 ```
 
 See the [`@tripcord/js` README](../packages/js/README.md) for tracking events,
-tags and the React error boundary.
+tags, the React error boundary and opt-in analytics.
 
 ## Recovery: the admin CLI
 
